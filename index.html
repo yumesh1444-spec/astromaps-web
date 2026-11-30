@@ -544,6 +544,22 @@
     @media (max-width: 720px) {
       .compact-windows-grid { grid-template-columns: 1fr; }
     }
+    .footer-declaration {
+      width: 100%;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(0, 242, 254, 0.2);
+      font-size: 0.78rem;
+      line-height: 1.55;
+      color: #cbd5e1;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    .footer-declaration strong {
+      color: #facc15;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      letter-spacing: 0.5px;
+    }
   </style>
 </head>
 <body data-page="home">
@@ -738,6 +754,9 @@
       <div style="text-align: right; font-size: 0.8rem; color: #94a3b8; font-family: 'JetBrains Mono', monospace;">
         <div>36+ YEARS MECHANICAL MARKET ARCHITECTURE</div>
         <div style="color: #64748b; font-size: 0.74rem; margin-top: 3px;">© 2026 Astro MAPs AI • Sovereign Engine</div>
+      </div>
+      <div class="footer-declaration">
+        <strong>IMPORTANT DISCLAIMER &amp; DECLARATION:</strong> Astro MAPs AI is an independent mathematical and planetary time-cycle research platform built strictly for educational and informational study—not a SEBI-registered investment adviser, research analyst, or portfolio manager. All time windows and historical correlations are research observations, not buy or sell calls; past results do not guarantee future performance, so always manage your risk and consult a SEBI-registered advisor before taking any trade.
       </div>
     </footer>
   </div>
@@ -1105,6 +1124,31 @@
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function() { navigator.serviceWorker.register("/sw.js").catch(function() {}); });
     }
+
+    (function ensureFooterDeclarationEveryPage() {
+      var declText = 'Astro MAPs AI is an independent mathematical and planetary time-cycle research platform built strictly for educational and informational study—not a SEBI-registered investment adviser, research analyst, or portfolio manager. All time windows and historical correlations are research observations, not buy or sell calls; past results do not guarantee future performance, so always manage your risk and consult a SEBI-registered advisor before taking any trade.';
+      function attachToFooters() {
+        var footers = document.querySelectorAll("footer");
+        footers.forEach(function(ft) {
+          if (!ft.querySelector(".footer-declaration")) {
+            var box = document.createElement("div");
+            box.className = "footer-declaration";
+            box.style.cssText = "width:100%;margin-top:14px;padding-top:14px;border-top:1px solid rgba(0,242,254,0.2);font-size:0.78rem;line-height:1.55;color:#cbd5e1;";
+            var lbl = document.createElement("strong");
+            lbl.style.cssText = "color:#facc15;font-family:'JetBrains Mono',monospace;font-size:0.74rem;letter-spacing:0.5px;";
+            lbl.textContent = "IMPORTANT DISCLAIMER & DECLARATION: ";
+            box.appendChild(lbl);
+            box.appendChild(document.createTextNode(declText));
+            ft.appendChild(box);
+          }
+        });
+      }
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", attachToFooters);
+      } else {
+        attachToFooters();
+      }
+    })();
   </script>
 </body>
 </html>

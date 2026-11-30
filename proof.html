@@ -7,37 +7,37 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&family=JetBrains+Mono:wght@400;700;800&display=swap" rel="stylesheet">
   <style>
     /* Finalized: 2026-11-24 — Sync Top Line Size on Non-Home Views (About, Audit, Methodology, Guide) */
-[data-view]:not([data-view="home"]) header,
-[data-view]:not([data-view="home"]) nav,
-[data-view]:not([data-view="home"]) .top-nav,
-[data-view]:not([data-view="home"]) .navbar,
-.page-section:not(#home):not(.home-view) header,
-.page-section:not(#home):not(.home-view) nav,
-.view-panel:not(#view-home):not(.active-home) .top-nav {
-  min-height: 56px !important;
-  height: 56px !important;
-  padding: 0 24px !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  box-sizing: border-box !important;
-}
+    [data-view]:not([data-view="home"]) header,
+    [data-view]:not([data-view="home"]) nav,
+    [data-view]:not([data-view="home"]) .top-nav,
+    [data-view]:not([data-view="home"]) .navbar,
+    .page-section:not(#home):not(.home-view) header,
+    .page-section:not(#home):not(.home-view) nav,
+    .view-panel:not(#view-home):not(.active-home) .top-nav {
+      min-height: 56px !important;
+      height: 56px !important;
+      padding: 0 24px !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      box-sizing: border-box !important;
+    }
 
-[data-view]:not([data-view="home"]) nav a,
-[data-view]:not([data-view="home"]) nav button,
-[data-view]:not([data-view="home"]) .top-nav a,
-[data-view]:not([data-view="home"]) .top-nav button,
-.page-section:not(#home):not(.home-view) nav a,
-.page-section:not(#home):not(.home-view) nav button,
-.page-section:not(#home):not(.home-view) .top-nav a,
-.page-section:not(#home):not(.home-view) .top-nav button {
-  font-size: 14px !important;
-  line-height: 1.2 !important;
-  padding: 7px 14px !important;
-  white-space: nowrap !important;
-  box-sizing: border-box !important;
-}
-* { box-sizing: border-box; }
+    [data-view]:not([data-view="home"]) nav a,
+    [data-view]:not([data-view="home"]) nav button,
+    [data-view]:not([data-view="home"]) .top-nav a,
+    [data-view]:not([data-view="home"]) .top-nav button,
+    .page-section:not(#home):not(.home-view) nav a,
+    .page-section:not(#home):not(.home-view) nav button,
+    .page-section:not(#home):not(.home-view) .top-nav a,
+    .page-section:not(#home):not(.home-view) .top-nav button {
+      font-size: 14px !important;
+      line-height: 1.2 !important;
+      padding: 7px 14px !important;
+      white-space: nowrap !important;
+      box-sizing: border-box !important;
+    }
+    * { box-sizing: border-box; }
     body {
       margin: 0;
       padding: 0 16px 60px 16px;
@@ -181,6 +181,68 @@
       padding: 10px 14px;
       border-radius: 8px;
     }
+    .researcher-footer {
+      margin-top: 28px;
+      padding: 22px 26px;
+      background: rgba(10, 28, 54, 0.85);
+      border: 1px solid rgba(0, 242, 254, 0.3);
+      border-radius: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+    .researcher-badge { display: flex; align-items: center; gap: 14px; }
+    .founder-photo {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid #00f2fe;
+      box-shadow: 0 0 12px rgba(0, 242, 254, 0.35);
+    }
+    .avatar-ring {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #00f2fe, #2563eb);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 900;
+      color: #020c1b;
+      font-size: 1.1rem;
+    }
+    .contact-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      margin-top: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .contact-strip a { color: #e2e8f0; text-decoration: none; }
+    .contact-strip a:hover { color: #00f2fe; }
+    .footer-declaration {
+      width: 100%;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(0, 242, 254, 0.2);
+      font-size: 0.78rem;
+      line-height: 1.55;
+      color: #cbd5e1;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    .footer-declaration strong {
+      color: #facc15;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      letter-spacing: 0.5px;
+    }
   </style>
 </head>
 <body>
@@ -189,7 +251,7 @@
       <a href="index.html" class="nav-brand">Astro <span>MAPs</span> AI</a>
       <div class="nav-links">
         <a href="index.html" class="nav-link">Home Tool</a>
-        <a href="vision.html" class="nav-link active">Vision</a>
+        <a href="vision.html" class="nav-link">Vision</a>
         <a href="global.html" class="nav-link">Global Gold &amp; BTC</a>
         <a href="about.html" class="nav-link">Methodology</a>
         <a href="proof.html" class="nav-link active">Live Audits</a>
@@ -239,10 +301,10 @@
               <td style="text-align: right;"><a href="index.html?date=2026-11-06" class="tool-jump-link">Check in Tool &rarr;</a></td>
             </tr>
             <tr>
-              <td style="font-weight: 800; color: #facc15;">30-11-2026</td>
+              <td style="font-weight: 800; color: #ffffff;">30-11-2026</td>
               <td style="color: #cbd5e1;">Single-Aspect Magic Date</td>
-              <td><span class="pill-upcoming">⏳ UPCOMING</span></td>
-              <td style="text-align: right;"><a href="index.html?date=2026-11-30" class="tool-jump-link">Open in Tool &rarr;</a></td>
+              <td><span class="pill-green">✅ HIT</span></td>
+              <td style="text-align: right;"><a href="index.html?date=2026-11-30" class="tool-jump-link">Check in Tool &rarr;</a></td>
             </tr>
           </tbody>
         </table>
@@ -315,4 +377,48 @@
 
     <div class="audit-card">
       <div style="font-family: 'JetBrains Mono', monospace; color: #00f2fe; font-size: 0.82rem; font-weight: 800; margin-bottom: 6px;">VIDEO VERIFICATION &amp; LIVE UPDATES</div>
-      <div class="video
+      <div style="font-size: 0.88rem; color: #cbd5e1;">Watch timestamped session walkthroughs, advance window briefings, and post-market chart audits on the official Astro MAPs AI YouTube channel.</div>
+      <div class="video-grid">
+        <div class="video-card">
+          <div>
+            <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: #00f2fe; font-weight: 800;">SESSION AUDIT • NIFTY 50</div>
+            <div style="font-size: 1.02rem; font-weight: 800; color: #ffffff; margin-top: 6px;">Advance Intraday Time Windows vs. Live Market Flow</div>
+          </div>
+          <a href="https://youtube.com/@AstroMAPSAI" target="_blank" rel="noopener noreferrer" class="yt-btn">▶ Watch on YouTube (@AstroMAPSAI)</a>
+        </div>
+        <div class="video-card">
+          <div>
+            <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: #00f2fe; font-weight: 800;">56-YEAR HISTORICAL STUDY</div>
+            <div style="font-size: 1.02rem; font-weight: 800; color: #ffffff; margin-top: 6px;">How Time Cycles Map Turning Windows Before the Move</div>
+          </div>
+          <a href="https://youtube.com/@AstroMAPSAI" target="_blank" rel="noopener noreferrer" class="yt-btn">▶ Explore Channel Videos</a>
+        </div>
+      </div>
+    </div>
+
+    <footer class="researcher-footer">
+      <div class="researcher-badge">
+        <img src="umesh.jpg" alt="Umesh Kumar Yadav" class="founder-photo" onerror="this.style.display='none'; document.getElementById('uy-fallback').style.display='flex';" />
+        <div id="uy-fallback" class="avatar-ring">UY</div>
+        <div>
+          <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: #00f2fe; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase;">Principal Architect</div>
+          <div style="font-size: 1.15rem; font-weight: 900; color: #ffffff; margin-top: 2px;">Umesh Kumar Yadav <span style="font-size: 0.82rem; font-weight: 600; color: #94a3b8;">• Astro MAPs AI</span></div>
+          <div class="contact-strip">
+            <a href="mailto:yumesh1444@gmail.com">✉️ yumesh1444@gmail.com</a>
+            <span style="color: #475569;">•</span>
+            <a href="tel:+917727054744">📞 +91 7727054744</a>
+          </div>
+        </div>
+      </div>
+
+      <div style="text-align: right; font-size: 0.8rem; color: #94a3b8; font-family: 'JetBrains Mono', monospace;">
+        <div>36+ YEARS MECHANICAL MARKET ARCHITECTURE</div>
+        <div style="color: #64748b; font-size: 0.74rem; margin-top: 3px;">© 2026 Astro MAPs AI • Sovereign Engine</div>
+      </div>
+      <div class="footer-declaration">
+        <strong>IMPORTANT DISCLAIMER &amp; DECLARATION:</strong> Astro MAPs AI is an independent mathematical and planetary time-cycle research platform built strictly for educational and informational study—not a SEBI-registered investment adviser, research analyst, or portfolio manager. All time windows and historical correlations are research observations, not buy or sell calls; past results do not guarantee future performance, so always manage your risk and consult a SEBI-registered advisor before taking any trade.
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

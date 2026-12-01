@@ -11,7 +11,7 @@
   <meta name="theme-color" content="#00f2fe" />
   <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3310/3310624.png" />
   <style>
-* { box-sizing: border-box; }
+- { box-sizing: border-box; }
     body {
       margin: 0;
       padding: 0 16px 60px 16px;
@@ -784,6 +784,28 @@
     }
     const IS_FOUNDER = localStorage.getItem("astromaps_founder_mode") === "true";
 
+    var SATURN_NEGATIVE_UI_ASSETS = { "NIFTY": true, "SILVER": true };
+    function isSaturnNegativeUiAsset(assetCode) {
+      return !!SATURN_NEGATIVE_UI_ASSETS[(assetCode || CURRENT_ASSET || "").toUpperCase()];
+    }
+    function normalizeAssetNegativeText(text, assetCode) {
+      if (!text || typeof text !== "string") return "";
+      if (!isSaturnNegativeUiAsset(assetCode)) return text;
+      return text
+        .replace(/STRONG\s*EXPANSION\s*FLOW/gi, "BEARISH PRESSURE / HIGH SWING")
+        .replace(/CONSTRUCTIVE\s*EXPANSION\s*&\s*TREND\s*FLOW/gi, "NEGATIVE PRESSURE & HIGH SWING FLOW");
+    }
+
+    function sanitizePublicText(text) {
+      if (!text || typeof text !== "string") return "";
+      var base = IS_FOUNDER
+        ? text
+        : text
+            .replace(/v\d+\.\d+/gi, "")
+            .replace(/ (moon\s*chain|msl|mhl|mshl|mh|ujjain|clash|flush|deva|asur|nakshatra|hora|oppsign) /gi, "");
+      return simplifyStandardLabels(base);
+    }
+
     function simplifyStandardLabels(text) {
       if (!text || typeof text !== "string") return "";
       return text
@@ -800,16 +822,6 @@
         .replace(/STANDARD\s*PCB\s*CYCLE/gi, "STANDARD SESSION CYCLE")
         .replace(/\s{2,}/g, " ")
         .trim();
-    }
-
-    function sanitizePublicText(text) {
-      if (!text || typeof text !== "string") return "";
-      var base = IS_FOUNDER
-        ? text
-        : text
-            .replace(/v\d+\.\d+/gi, "")
-            .replace(/ (moon\s*chain|msl|mhl|mshl|mh|ujjain|clash|flush|deva|asur|nakshatra|hora|oppsign) /gi, "");
-      return simplifyStandardLabels(base);
     }
 
     function resolveSlotTier(slot, cleanTag, cleanAction) {
@@ -920,8 +932,8 @@
 
       if (summaryObj && summaryObj.headline) {
         titleEl.innerText = "📊 " + sanitizePublicText(summaryObj.title || "TODAY'S MARKET BEHAVIOUR SUMMARY");
-        var cleanHeadline = sanitizePublicText(summaryObj.headline);
-        var cleanNote = sanitizePublicText(summaryObj.sub_note || "");
+        var cleanHeadline = normalizeAssetNegativeText(sanitizePublicText(summaryObj.headline), CURRENT_ASSET);
+        var cleanNote = normalizeAssetNegativeText(sanitizePublicText(summaryObj.sub_note || ""), CURRENT_ASSET);
         headEl.innerText = cleanHeadline;
         if (cleanHeadline.indexOf("EXPANSION") !== -1) {
           headEl.className = "behav-pos";
@@ -944,7 +956,7 @@
         return t === "ruler" || t === "kill" || t === "dual";
       }).length;
 
-      if (hasExpansion && activeCount > 0) {
+      if (hasExpansion && activeCount > 0 && !isSaturnNegativeUiAsset(CURRENT_ASSET)) {
         headEl.innerText = "CONSTRUCTIVE EXPANSION & TREND FLOW";
         headEl.className = "behav-pos";
         noteEl.innerText = CURRENT_ASSET + " • Positive session alignment; watch active windows for continuation.";
@@ -1065,9 +1077,9 @@
           updateMarketBehaviourWindow(selectedDate, data, slots);
 
           slots.forEach(function(slot) {
-            var cleanTag = sanitizePublicText(slot.priority_tag || "");
-            var cleanPhase = sanitizePublicText(slot.phase || "");
-            var cleanAction = sanitizePublicText(slot.action_bias || "");
+            var cleanTag = normalizeAssetNegativeText(sanitizePublicText(slot.priority_tag || ""), CURRENT_ASSET);
+            var cleanPhase = normalizeAssetNegativeText(sanitizePublicText(slot.phase || ""), CURRENT_ASSET);
+            var cleanAction = normalizeAssetNegativeText(sanitizePublicText(slot.action_bias || ""), CURRENT_ASSET);
             var tier = resolveSlotTier(slot, cleanTag, cleanAction);
             var rowClass = "row-standard";
             var badgeClass = "badge-standard";

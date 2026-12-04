@@ -11,7 +11,7 @@
   <meta name="theme-color" content="#00f2fe" />
   <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3310/3310624.png" />
   <style>
-- { box-sizing: border-box; }
+    * { box-sizing: border-box; }
     body {
       margin: 0;
       padding: 0 16px 60px 16px;
@@ -796,16 +796,6 @@
         .replace(/CONSTRUCTIVE\s*EXPANSION\s*&\s*TREND\s*FLOW/gi, "NEGATIVE PRESSURE & HIGH SWING FLOW");
     }
 
-    function sanitizePublicText(text) {
-      if (!text || typeof text !== "string") return "";
-      var base = IS_FOUNDER
-        ? text
-        : text
-            .replace(/v\d+\.\d+/gi, "")
-            .replace(/ (moon\s*chain|msl|mhl|mshl|mh|ujjain|clash|flush|deva|asur|nakshatra|hora|oppsign) /gi, "");
-      return simplifyStandardLabels(base);
-    }
-
     function simplifyStandardLabels(text) {
       if (!text || typeof text !== "string") return "";
       return text
@@ -824,13 +814,29 @@
         .trim();
     }
 
+    function sanitizePublicText(text) {
+      if (!text || typeof text !== "string") return "";
+      var base = IS_FOUNDER
+        ? text
+        : text
+            .replace(/v\d+\.\d+/gi, "")
+            .replace(/ (moon\s*chain|msl|mhl|mshl|mh|ujjain|clash|flush|deva|asur|nakshatra|hora|oppsign) /gi, "");
+      return simplifyStandardLabels(base);
+    }
+
     function resolveSlotTier(slot, cleanTag, cleanAction) {
       var tier = (slot.tier || "std").toLowerCase();
+      var phaseUpper = ((slot && slot.phase) || "").toUpperCase();
+      var isKillPhase = phaseUpper.indexOf("KILL-ZONE") !== -1 || phaseUpper.indexOf("KILL ZONE") !== -1;
       if (CURRENT_ASSET !== "NIFTY" && CURRENT_ASSET !== "BANKNIFTY" && tier === "ruler") {
         return "std";
       }
+      if (tier === "dual" && isKillPhase) {
+        return "kill";
+      }
       var combined = ((cleanTag || "") + " " + (cleanAction || "")).toUpperCase();
       if (tier === "std" || (tier !== "dual" && tier !== "ruler" && tier !== "kill")) {
+        if (isKillPhase) return "kill";
         if (combined.indexOf("DOUBLE WINDOW") !== -1 || combined.indexOf("DUAL") !== -1) return "dual";
         if (combined.indexOf("KILL-ZONE") !== -1 || combined.indexOf("KILL ZONE") !== -1) return "kill";
         if ((CURRENT_ASSET === "NIFTY" || CURRENT_ASSET === "BANKNIFTY") && combined.indexOf("100% RULE MATCH") !== -1) {
@@ -1160,7 +1166,3 @@
       } else {
         attachToFooters();
       }
-    })();
-  </script>
-</body>
-</html>

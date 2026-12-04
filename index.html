@@ -11,7 +11,7 @@
   <meta name="theme-color" content="#00f2fe" />
   <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3310/3310624.png" />
   <style>
-    * { box-sizing: border-box; }
+* { box-sizing: border-box; }
     body {
       margin: 0;
       padding: 0 16px 60px 16px;
@@ -784,18 +784,6 @@
     }
     const IS_FOUNDER = localStorage.getItem("astromaps_founder_mode") === "true";
 
-    var SATURN_NEGATIVE_UI_ASSETS = { "NIFTY": true, "SILVER": true };
-    function isSaturnNegativeUiAsset(assetCode) {
-      return !!SATURN_NEGATIVE_UI_ASSETS[(assetCode || CURRENT_ASSET || "").toUpperCase()];
-    }
-    function normalizeAssetNegativeText(text, assetCode) {
-      if (!text || typeof text !== "string") return "";
-      if (!isSaturnNegativeUiAsset(assetCode)) return text;
-      return text
-        .replace(/STRONG\s*EXPANSION\s*FLOW/gi, "BEARISH PRESSURE / HIGH SWING")
-        .replace(/CONSTRUCTIVE\s*EXPANSION\s*&\s*TREND\s*FLOW/gi, "NEGATIVE PRESSURE & HIGH SWING FLOW");
-    }
-
     function simplifyStandardLabels(text) {
       if (!text || typeof text !== "string") return "";
       return text
@@ -826,17 +814,11 @@
 
     function resolveSlotTier(slot, cleanTag, cleanAction) {
       var tier = (slot.tier || "std").toLowerCase();
-      var phaseUpper = ((slot && slot.phase) || "").toUpperCase();
-      var isKillPhase = phaseUpper.indexOf("KILL-ZONE") !== -1 || phaseUpper.indexOf("KILL ZONE") !== -1;
       if (CURRENT_ASSET !== "NIFTY" && CURRENT_ASSET !== "BANKNIFTY" && tier === "ruler") {
         return "std";
       }
-      if (tier === "dual" && isKillPhase) {
-        return "kill";
-      }
       var combined = ((cleanTag || "") + " " + (cleanAction || "")).toUpperCase();
       if (tier === "std" || (tier !== "dual" && tier !== "ruler" && tier !== "kill")) {
-        if (isKillPhase) return "kill";
         if (combined.indexOf("DOUBLE WINDOW") !== -1 || combined.indexOf("DUAL") !== -1) return "dual";
         if (combined.indexOf("KILL-ZONE") !== -1 || combined.indexOf("KILL ZONE") !== -1) return "kill";
         if ((CURRENT_ASSET === "NIFTY" || CURRENT_ASSET === "BANKNIFTY") && combined.indexOf("100% RULE MATCH") !== -1) {
@@ -938,8 +920,8 @@
 
       if (summaryObj && summaryObj.headline) {
         titleEl.innerText = "📊 " + sanitizePublicText(summaryObj.title || "TODAY'S MARKET BEHAVIOUR SUMMARY");
-        var cleanHeadline = normalizeAssetNegativeText(sanitizePublicText(summaryObj.headline), CURRENT_ASSET);
-        var cleanNote = normalizeAssetNegativeText(sanitizePublicText(summaryObj.sub_note || ""), CURRENT_ASSET);
+        var cleanHeadline = sanitizePublicText(summaryObj.headline);
+        var cleanNote = sanitizePublicText(summaryObj.sub_note || "");
         headEl.innerText = cleanHeadline;
         if (cleanHeadline.indexOf("EXPANSION") !== -1) {
           headEl.className = "behav-pos";
@@ -962,7 +944,7 @@
         return t === "ruler" || t === "kill" || t === "dual";
       }).length;
 
-      if (hasExpansion && activeCount > 0 && !isSaturnNegativeUiAsset(CURRENT_ASSET)) {
+      if (hasExpansion && activeCount > 0) {
         headEl.innerText = "CONSTRUCTIVE EXPANSION & TREND FLOW";
         headEl.className = "behav-pos";
         noteEl.innerText = CURRENT_ASSET + " • Positive session alignment; watch active windows for continuation.";
@@ -1083,9 +1065,9 @@
           updateMarketBehaviourWindow(selectedDate, data, slots);
 
           slots.forEach(function(slot) {
-            var cleanTag = normalizeAssetNegativeText(sanitizePublicText(slot.priority_tag || ""), CURRENT_ASSET);
-            var cleanPhase = normalizeAssetNegativeText(sanitizePublicText(slot.phase || ""), CURRENT_ASSET);
-            var cleanAction = normalizeAssetNegativeText(sanitizePublicText(slot.action_bias || ""), CURRENT_ASSET);
+            var cleanTag = sanitizePublicText(slot.priority_tag || "");
+            var cleanPhase = sanitizePublicText(slot.phase || "");
+            var cleanAction = sanitizePublicText(slot.action_bias || "");
             var tier = resolveSlotTier(slot, cleanTag, cleanAction);
             var rowClass = "row-standard";
             var badgeClass = "badge-standard";
@@ -1166,3 +1148,7 @@
       } else {
         attachToFooters();
       }
+    })();
+  </script>
+</body>
+</html>

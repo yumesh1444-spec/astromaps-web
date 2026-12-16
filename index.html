@@ -11,7 +11,7 @@
   <meta name="theme-color" content="#00f2fe" />
   <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3310/3310624.png" />
   <style>
-- { box-sizing: border-box; }
+    * { box-sizing: border-box; }
     body {
       margin: 0;
       padding: 0 16px 60px 16px;
@@ -390,6 +390,41 @@
       font-family: 'JetBrains Mono', monospace;
     }
 
+    /* Slot Candle View Section */
+    .candle-view-box {
+      margin-top: 16px;
+      background: rgba(2, 12, 27, 0.82);
+      border: 1px solid rgba(0, 242, 254, 0.32);
+      border-radius: 14px;
+      padding: 14px 16px;
+    }
+    .candle-view-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: #00f2fe;
+    }
+    .candle-view-sub {
+      color: #94a3b8;
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+    .candle-scroll {
+      overflow-x: auto;
+    }
+    .candle-svg {
+      width: 100%;
+      min-width: 680px;
+      height: auto;
+      display: block;
+    }
+
     /* Highlighted Table Tiers (100% Rule Match Only for NIFTY & BANKNIFTY) */
     .row-ruler-lock { background: linear-gradient(90deg, rgba(250, 204, 21, 0.18) 0%, rgba(0, 242, 254, 0.06) 100%); border-left: 4px solid #facc15; border-bottom: 1px solid rgba(250, 204, 21, 0.35); }
     .row-dual-lock { background: linear-gradient(90deg, rgba(244, 63, 94, 0.22) 0%, rgba(250, 204, 21, 0.12) 100%); border-left: 4px solid #f43f5e; border-bottom: 1px solid rgba(244, 63, 94, 0.38); }
@@ -687,7 +722,18 @@
         <span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; background: #64748b; border-radius: 2px;"></span> STANDARD SESSION CYCLE</span>
       </div>
 
-      <div style="overflow-x: auto; margin-top: 12px; border-radius: 14px; border: 1px solid rgba(0, 242, 254, 0.25);">
+      <!-- SLOT CANDLE VIEW (LIVE FROM GENERATED SLOTS) -->
+      <div id="slot-candle-view" class="candle-view-box">
+        <div class="candle-view-top">
+          <span>🕯️ INTRADAY SLOT CANDLE VIEW <span id="candle-view-meta" class="candle-view-sub">• Syncing slots...</span></span>
+          <span class="candle-view-sub">Candle intensity = Window Tier • Yellow tick = Move Shift</span>
+        </div>
+        <div class="candle-scroll">
+          <svg id="slot-candle-svg" class="candle-svg" viewBox="0 0 960 220"></svg>
+        </div>
+      </div>
+
+      <div style="overflow-x: auto; margin-top: 14px; border-radius: 14px; border: 1px solid rgba(0, 242, 254, 0.25);">
         <table style="width: 100%; border-collapse: collapse; text-align: left;">
           <thead>
             <tr style="background: rgba(29, 78, 216, 0.5); color: #00f2fe; font-family: 'JetBrains Mono', monospace; font-size: 0.8rem;">
@@ -826,6 +872,162 @@
         }
       }
       return tier;
+    }
+
+    function extractMoveShiftLabel(actionText) {
+      if (!actionText || typeof actionText !== "string") return "";
+      var match = actionText.match(/Move Shift\s+([0-9]{1,2}:[0-9]{2}\s*(?:AM|PM))/i);
+      return match ? match[1].trim() : "";
+    }
+
+    function renderSlotCandleView(selectedDate, slots) {
+      var svg = document.getElementById("slot-candle-svg");
+      var meta = document.getElementById("candle-view-meta");
+      if (!svg) return;
+
+      var ns = "http://www.w3.org/2000/svg";
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+      if (!slots || slots.length === 0) {
+        if (meta) meta.textContent = "• " + selectedDate + " • No slots";
+        return;
+      }
+
+      if (meta) {
+        meta.textContent = "• " + CURRENT_ASSET + " • " + selectedDate + " (" + slots.length + " windows)";
+      }
+
+      var width = 960;
+      var padLeft = 40;
+      var padRight = 30;
+      var baseY = 172;
+
+      var gridLine = document.createElementNS(ns, "line");
+      gridLine.setAttribute("x1", padLeft);
+      gridLine.setAttribute("y1", baseY);
+      gridLine.setAttribute("x2", width - padRight);
+      gridLine.setAttribute("y2", baseY);
+      gridLine.setAttribute("stroke", "rgba(148, 163, 184, 0.25)");
+      gridLine.setAttribute("stroke-width", "1.2");
+      svg.appendChild(gridLine);
+
+      var usableW = width - padLeft - padRight;
+      var stepW = usableW / slots.length;
+
+      slots.forEach(function(slot, idx) {
+        var cleanTag = sanitizePublicText(slot.priority_tag || "");
+        var cleanAction = sanitizePublicText(slot.action_bias || "");
+        var tier = resolveSlotTier(slot, cleanTag, cleanAction);
+        var moveShift = extractMoveShiftLabel(cleanAction);
+
+        var strokeColor = "#64748b";
+        var fillColor = "rgba(100, 116, 139, 0.24)";
+        var labelColor = "#94a3b8";
+        var bodyH = 26;
+        var wickTopOffset = 12;
+        var wickBotOffset = 8;
+
+        if (tier === "ruler") {
+          strokeColor = "#facc15";
+          fillColor = "rgba(250, 204, 21, 0.28)";
+          labelColor = "#facc15";
+          bodyH = 56;
+          wickTopOffset = 18;
+          wickBotOffset = 10;
+        } else if (tier === "dual") {
+          strokeColor = "#fb7185";
+          fillColor = "rgba(244, 63, 94, 0.28)";
+          labelColor = "#fda4af";
+          bodyH = 62;
+          wickTopOffset = 20;
+          wickBotOffset = 12;
+        } else if (tier === "kill") {
+          strokeColor = "#ef4444";
+          fillColor = "rgba(239, 68, 68, 0.28)";
+          labelColor = "#fca5a5";
+          bodyH = 68;
+          wickTopOffset = 22;
+          wickBotOffset = 12;
+        }
+
+        var cx = padLeft + idx * stepW + stepW / 2;
+        var candleW = Math.min(54, Math.max(28, stepW * 0.42));
+        var bottomY = baseY - wickBotOffset;
+        var topY = bottomY - bodyH;
+        var wickTopY = topY - wickTopOffset;
+
+        var g = document.createElementNS(ns, "g");
+
+        var wick = document.createElementNS(ns, "line");
+        wick.setAttribute("x1", cx);
+        wick.setAttribute("y1", wickTopY);
+        wick.setAttribute("x2", cx);
+        wick.setAttribute("y2", baseY);
+        wick.setAttribute("stroke", strokeColor);
+        wick.setAttribute("stroke-width", "2");
+        g.appendChild(wick);
+
+        var rect = document.createElementNS(ns, "rect");
+        rect.setAttribute("x", cx - candleW / 2);
+        rect.setAttribute("y", topY);
+        rect.setAttribute("width", candleW);
+        rect.setAttribute("height", bodyH);
+        rect.setAttribute("rx", "5");
+        rect.setAttribute("fill", fillColor);
+        rect.setAttribute("stroke", strokeColor);
+        rect.setAttribute("stroke-width", "2");
+        g.appendChild(rect);
+
+        if (moveShift) {
+          var tickY = topY + bodyH * 0.45;
+          var tickLine = document.createElementNS(ns, "line");
+          tickLine.setAttribute("x1", cx - candleW / 2 - 4);
+          tickLine.setAttribute("y1", tickY);
+          tickLine.setAttribute("x2", cx + candleW / 2 + 4);
+          tickLine.setAttribute("y2", tickY);
+          tickLine.setAttribute("stroke", "#fde047");
+          tickLine.setAttribute("stroke-width", "2");
+          g.appendChild(tickLine);
+
+          var shiftTxt = document.createElementNS(ns, "text");
+          shiftTxt.setAttribute("x", cx);
+          shiftTxt.setAttribute("y", Math.max(14, wickTopY - 6));
+          shiftTxt.setAttribute("fill", "#fde047");
+          shiftTxt.setAttribute("font-size", "10");
+          shiftTxt.setAttribute("font-weight", "800");
+          shiftTxt.setAttribute("font-family", "JetBrains Mono, monospace");
+          shiftTxt.setAttribute("text-anchor", "middle");
+          shiftTxt.textContent = moveShift;
+          g.appendChild(shiftTxt);
+        }
+
+        var rawWin = slot.time_window || "";
+        var shortStart = (rawWin.split(/–|-/)[0] || rawWin).replace(/\s*(AM|PM)/i, "").trim();
+        var tLbl = document.createElementNS(ns, "text");
+        tLbl.setAttribute("x", cx);
+        tLbl.setAttribute("y", baseY + 18);
+        tLbl.setAttribute("fill", labelColor);
+        tLbl.setAttribute("font-size", "11");
+        tLbl.setAttribute("font-weight", "800");
+        tLbl.setAttribute("font-family", "JetBrains Mono, monospace");
+        tLbl.setAttribute("text-anchor", "middle");
+        tLbl.textContent = shortStart || ("S" + (idx + 1));
+        g.appendChild(tLbl);
+
+        var kindTxt = tier === "ruler" ? "PRIMARY" : (tier === "dual" ? "DOUBLE" : (tier === "kill" ? "KILL-ZONE" : "STD"));
+        var kLbl = document.createElementNS(ns, "text");
+        kLbl.setAttribute("x", cx);
+        kLbl.setAttribute("y", baseY + 32);
+        kLbl.setAttribute("fill", labelColor);
+        kLbl.setAttribute("font-size", "9.5");
+        kLbl.setAttribute("font-weight", "700");
+        kLbl.setAttribute("font-family", "JetBrains Mono, monospace");
+        kLbl.setAttribute("text-anchor", "middle");
+        kLbl.textContent = kindTxt;
+        g.appendChild(kLbl);
+
+        svg.appendChild(g);
+      });
     }
 
     function getNextTradingDate(baseDateObj) {
@@ -1026,6 +1228,7 @@
 
           updateTimeInOutWindow(selectedDate, slots);
           updateMarketBehaviourWindow(selectedDate, data, slots);
+          renderSlotCandleView(selectedDate, slots);
 
           slots.forEach(function(slot) {
             var cleanTag = sanitizePublicText(slot.priority_tag || "");

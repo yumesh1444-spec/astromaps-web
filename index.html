@@ -356,7 +356,7 @@
 
     /* Highlighted Table Tiers (100% Rule Match Only for NIFTY & BANKNIFTY) */
     .row-ruler-lock { background: linear-gradient(90deg, rgba(250, 204, 21, 0.18) 0%, rgba(0, 242, 254, 0.06) 100%); border-left: 4px solid #facc15; border-bottom: 1px solid rgba(250, 204, 21, 0.35); }
-    .row-orange-yuti { background: linear-gradient(90deg, rgba(249, 115, 22, 0.22) 0%, rgba(250, 204, 21, 0.08) 100%); border-left: 4px solid #f97316; border-bottom: 1px solid rgba(249, 115, 22, 0.42); }
+    .row-orange-overlap { background: linear-gradient(90deg, rgba(249, 115, 22, 0.22) 0%, rgba(250, 204, 21, 0.08) 100%); border-left: 4px solid #f97316; border-bottom: 1px solid rgba(249, 115, 22, 0.42); }
     .row-dual-lock { background: linear-gradient(90deg, rgba(244, 63, 94, 0.22) 0%, rgba(250, 204, 21, 0.12) 100%); border-left: 4px solid #f43f5e; border-bottom: 1px solid rgba(244, 63, 94, 0.38); }
     .row-killzone { background: linear-gradient(90deg, rgba(239, 68, 68, 0.20) 0%, rgba(239, 68, 68, 0.05) 100%); border-left: 4px solid #ef4444; border-bottom: 1px solid rgba(239, 68, 68, 0.42); }
     .row-red-caution { background: linear-gradient(90deg, rgba(220, 38, 38, 0.26) 0%, rgba(127, 29, 29, 0.14) 100%); border-left: 4px solid #ef4444; border-bottom: 1px solid rgba(239, 68, 68, 0.52); }
@@ -616,7 +616,7 @@
 
       <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-top: 20px; font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: #cbd5e1;">
         <span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; background: #facc15; border-radius: 2px;"></span> PRIMARY WINDOW (100% RULE MATCH)</span>
-        <span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; background: #f97316; border-radius: 2px;"></span> CONJUNCTION / YUTI (ORANGE)</span>
+        <span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; background: #f97316; border-radius: 2px;"></span> CONJUNCTION / (ORANGE)</span>
         <span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; background: #f43f5e; border-radius: 2px;"></span> DOUBLE WINDOW LOCK (HIGH SWING)</span>
         <span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; background: #ef4444; border-radius: 2px;"></span> KILL-ZONE / CAUTION (RED ALERT)</span>
         <span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; background: #64748b; border-radius: 2px;"></span> STANDARD SESSION CYCLE</span>
@@ -1097,7 +1097,7 @@
             var badgeClass = "badge-standard";
             var timeColor = "#94a3b8";
             if (tier === "red") { rowClass = "row-red-caution"; badgeClass = "badge-red-caution"; timeColor = "#fca5a5"; }
-            else if (tier === "orange") { rowClass = "row-orange-yuti"; badgeClass = "badge-orange"; timeColor = "#fdba74"; }
+            else if (tier === "orange") { rowClass = "row-orange-overlap"; badgeClass = "badge-orange"; timeColor = "#fdba74"; }
             else if (tier === "dual") { rowClass = "row-dual-lock"; badgeClass = "badge-dual"; timeColor = "#fda4af"; }
             else if (tier === "ruler") { rowClass = "row-ruler-lock"; badgeClass = "badge-ruler"; timeColor = "#facc15"; }
             else if (tier === "kill") { rowClass = "row-killzone"; badgeClass = "badge-killzone"; timeColor = "#fca5a5"; }

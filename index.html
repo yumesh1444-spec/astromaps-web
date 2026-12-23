@@ -11,7 +11,7 @@
   <meta name="theme-color" content="#00f2fe" />
   <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3310/3310624.png" />
   <style>
-- { box-sizing: border-box; }
+    * { box-sizing: border-box; }
     body {
       margin: 0;
       padding: 0 16px 60px 16px;
@@ -354,7 +354,7 @@
       display: block;
     }
 
-    /* Highlighted Table Tiers (100% Rule Match Only for NIFTY & BANKNIFTY) */
+    /* Highlighted Table Tiers */
     .row-ruler-lock { background: linear-gradient(90deg, rgba(250, 204, 21, 0.18) 0%, rgba(0, 242, 254, 0.06) 100%); border-left: 4px solid #facc15; border-bottom: 1px solid rgba(250, 204, 21, 0.35); }
     .row-orange-overlap { background: linear-gradient(90deg, rgba(249, 115, 22, 0.22) 0%, rgba(250, 204, 21, 0.08) 100%); border-left: 4px solid #f97316; border-bottom: 1px solid rgba(249, 115, 22, 0.42); }
     .row-dual-lock { background: linear-gradient(90deg, rgba(244, 63, 94, 0.22) 0%, rgba(250, 204, 21, 0.12) 100%); border-left: 4px solid #f43f5e; border-bottom: 1px solid rgba(244, 63, 94, 0.38); }
@@ -754,47 +754,54 @@
         ? text
         : text
             .replace(/v\d+\.\d+/gi, "")
-            .replace(/ (moon\s*chain|msl|mhl|mshl|mh|ujjain|clash|flush|deva|asur|nakshatra|hora|oppsign) /gi, "");
+            .replace(/\b(moon\s*chain|msl|mhl|mshl|mh|ujjain|clash|flush|deva|asur|nakshatra|hora|oppsign)\b/gi, "");
       return simplifyStandardLabels(base);
     }
 
     function resolveSlotTier(slot, cleanTag, cleanAction) {
       var rawTier = (slot.tier || "std").toLowerCase();
       var rawColor = (slot.color || "").toLowerCase();
+      var upperTag = (cleanTag || "").toUpperCase();
+      var upperAction = (cleanAction || "").toUpperCase();
 
-      if (CURRENT_ASSET === "CRUDE") {
-        if (rawTier === "ruler" || rawColor === "yellow") return "ruler";
-        if (rawTier === "orange" || rawColor === "orange") return "orange";
-        if (rawTier === "kill" || rawColor === "red") return "kill";
+      if (upperTag.indexOf("STANDARD SESSION CYCLE") !== -1) {
         return "std";
       }
 
-      if (rawTier === "red" || rawColor === "red") {
+      if (CURRENT_ASSET === "CRUDE") {
+        if (rawTier === "ruler" || rawColor === "yellow" || rawColor === "gold") return "ruler";
+        if (rawTier === "orange" || rawColor === "orange") return "orange";
+        if (rawTier === "kill" || rawTier === "red" || rawColor === "red") return "kill";
+        return "std";
+      }
+
+      if (rawTier === "red" || rawTier === "kill" || rawColor === "red") {
         return "red";
       }
       if (rawTier === "orange" || rawColor === "orange") {
         return "orange";
       }
-
-      var tier = rawTier;
-      if (CURRENT_ASSET !== "NIFTY" && CURRENT_ASSET !== "BANKNIFTY" && tier === "ruler") {
-        return "std";
+      if (rawTier === "dual" || rawColor === "pink") {
+        return "dual";
       }
-      var combined = ((cleanTag || "") + " " + (cleanAction || "")).toUpperCase();
-      if (combined.indexOf("TRADE CAREFULLY OR AVOID") !== -1 || combined.indexOf("HIGH CAUTION") !== -1) {
+      if (rawTier === "ruler" || rawColor === "gold" || rawColor === "yellow") {
+        return "ruler";
+      }
+
+      var combined = upperTag + " " + upperAction;
+      if (combined.indexOf("TRADE CAREFULLY OR AVOID") !== -1 || combined.indexOf("HIGH CAUTION") !== -1 || combined.indexOf("RED ALERT") !== -1) {
         return "red";
       }
-      if (combined.indexOf("CONJUNCTION OVERLAP") !== -1 || combined.indexOf("ORANGE") !== -1) {
+      if (combined.indexOf("CONJUNCTION OVERLAP") !== -1 || combined.indexOf("CONJUNCTION WINDOW") !== -1) {
         return "orange";
       }
-      if (tier === "std" || (tier !== "dual" && tier !== "ruler" && tier !== "kill")) {
-        if (combined.indexOf("DOUBLE WINDOW") !== -1 || combined.indexOf("DUAL") !== -1) return "dual";
-        if (combined.indexOf("KILL-ZONE") !== -1 || combined.indexOf("KILL ZONE") !== -1) return "kill";
-        if ((CURRENT_ASSET === "NIFTY" || CURRENT_ASSET === "BANKNIFTY") && combined.indexOf("100% RULE MATCH") !== -1) {
-          return "ruler";
-        }
+      if (combined.indexOf("DOUBLE WINDOW") !== -1) {
+        return "dual";
       }
-      return tier;
+      if ((CURRENT_ASSET === "NIFTY" || CURRENT_ASSET === "BANKNIFTY") && (combined.indexOf("MAGIC HRS") !== -1 || combined.indexOf("MAGIC WINDOW") !== -1 || combined.indexOf("100% RULE MATCH") !== -1)) {
+        return "ruler";
+      }
+      return "std";
     }
 
     function extractMoveShiftLabel(actionText) {
@@ -850,7 +857,7 @@
         var wickTopOffset = 12;
         var wickBotOffset = 8;
 
-        if (tier === "red") {
+        if (tier === "red" || tier === "kill") {
           strokeColor = "#ef4444";
           fillColor = "rgba(220, 38, 38, 0.34)";
           labelColor = "#fca5a5";
@@ -878,13 +885,10 @@
           bodyH = 62;
           wickTopOffset = 20;
           wickBotOffset = 12;
-        } else if (tier === "kill") {
-          strokeColor = "#ef4444";
-          fillColor = "rgba(239, 68, 68, 0.28)";
-          labelColor = "#fca5a5";
-          bodyH = 68;
-          wickTopOffset = 22;
-          wickBotOffset = 12;
+        }
+
+        if (slot.color_hex && typeof slot.color_hex === "string" && /^#[0-9a-f]{6}$/i.test(slot.color_hex) && tier !== "std") {
+          strokeColor = slot.color_hex;
         }
 
         var cx = padLeft + idx * stepW + stepW / 2;
@@ -951,7 +955,7 @@
         tLbl.textContent = shortStart || ("S" + (idx + 1));
         g.appendChild(tLbl);
 
-        var kindTxt = tier === "red" ? "RED-ALERT" : (tier === "orange" ? "YUTI/ORG" : (tier === "ruler" ? "PRIMARY" : (tier === "dual" ? "DOUBLE" : (tier === "kill" ? "KILL-ZONE" : "STD"))));
+        var kindTxt = (tier === "red" || tier === "kill") ? "RED-ALERT" : (tier === "orange" ? "YUTI/ORG" : (tier === "ruler" ? "PRIMARY" : (tier === "dual" ? "DOUBLE" : "STD")));
         var kLbl = document.createElementNS(ns, "text");
         kLbl.setAttribute("x", cx);
         kLbl.setAttribute("y", baseY + 32);
@@ -1096,11 +1100,10 @@
             var rowClass = "row-standard";
             var badgeClass = "badge-standard";
             var timeColor = "#94a3b8";
-            if (tier === "red") { rowClass = "row-red-caution"; badgeClass = "badge-red-caution"; timeColor = "#fca5a5"; }
+            if (tier === "red" || tier === "kill") { rowClass = "row-red-caution"; badgeClass = "badge-red-caution"; timeColor = "#fca5a5"; }
             else if (tier === "orange") { rowClass = "row-orange-overlap"; badgeClass = "badge-orange"; timeColor = "#fdba74"; }
             else if (tier === "dual") { rowClass = "row-dual-lock"; badgeClass = "badge-dual"; timeColor = "#fda4af"; }
             else if (tier === "ruler") { rowClass = "row-ruler-lock"; badgeClass = "badge-ruler"; timeColor = "#facc15"; }
-            else if (tier === "kill") { rowClass = "row-killzone"; badgeClass = "badge-killzone"; timeColor = "#fca5a5"; }
 
             var tr = document.createElement("tr");
             tr.className = rowClass;
@@ -1114,7 +1117,7 @@
             tdPhase.textContent = cleanPhase;
 
             var tdAction = document.createElement("td");
-            tdAction.style.cssText = "padding: 14px 16px; color: " + (tier === "red" ? "#fecaca" : (tier === "orange" ? "#fed7aa" : "#ffffff")) + "; font-weight: 700;";
+            tdAction.style.cssText = "padding: 14px 16px; color: " + ((tier === "red" || tier === "kill") ? "#fecaca" : (tier === "orange" ? "#fed7aa" : "#ffffff")) + "; font-weight: 700;";
             tdAction.textContent = cleanAction;
 
             var tdStatus = document.createElement("td");

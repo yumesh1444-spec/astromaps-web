@@ -49,6 +49,7 @@
       font-weight: 900;
       color: #ffffff;
       white-space: nowrap;
+      font-family: 'Plus Jakarta Sans', sans-serif;
     }
     .nav-brand span { color: #00f2fe; }
     .nav-links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -87,9 +88,9 @@
     .pill-tag {
       display: inline-block;
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.76rem;
+      font-size: 12px;
       font-weight: 800;
-      letter-spacing: 1.2px;
+      letter-spacing: 1px;
       color: #00f2fe;
       background: rgba(0, 242, 254, 0.1);
       border: 1px solid rgba(0, 242, 254, 0.35);
@@ -99,14 +100,16 @@
     }
     .hero-title {
       margin: 14px 0 12px 0;
-      font-size: 2rem;
-      line-height: 1.22;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 32px;
+      line-height: 1.25;
       font-weight: 900;
       color: #ffffff;
     }
     .hero-copy {
       margin: 0 0 12px 0;
-      font-size: 0.98rem;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 15px;
       line-height: 1.65;
       color: #cbd5e1;
       max-width: 960px;
@@ -115,7 +118,7 @@
 
     .pillar-grid {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 18px;
       margin-bottom: 20px;
       align-items: stretch;
@@ -123,11 +126,11 @@
     .pillar-card {
       background: rgba(13, 37, 69, 0.88);
       border-radius: 18px;
-      padding: 22px;
+      padding: 24px;
       display: flex;
       flex-direction: column;
       justify-content: flex-start;
-      min-height: 220px;
+      min-height: 190px;
       height: 100%;
     }
     .pillar-card.gold-tier {
@@ -138,7 +141,7 @@
     }
     .pillar-num {
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.82rem;
+      font-size: 13px;
       font-weight: 800;
       letter-spacing: 0.6px;
       margin-bottom: 10px;
@@ -149,24 +152,28 @@
     .cyan-tier .pillar-num { color: #00f2fe; }
     .pillar-text {
       margin: 0;
-      font-size: 0.92rem;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 15px;
       line-height: 1.6;
       color: #e2e8f0;
+      font-weight: 400;
     }
 
     .banner-card {
       background: linear-gradient(90deg, rgba(250, 204, 21, 0.12) 0%, rgba(13, 37, 69, 0.9) 55%, rgba(0, 242, 254, 0.08) 100%);
       border: 1px solid rgba(250, 204, 21, 0.42);
       border-radius: 18px;
-      padding: 22px 24px;
+      padding: 24px;
       margin-bottom: 24px;
     }
     .banner-num {
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.84rem;
+      font-size: 13px;
       font-weight: 800;
+      letter-spacing: 0.6px;
       color: #facc15;
-      margin-bottom: 8px;
+      margin-bottom: 10px;
+      line-height: 1.35;
       text-transform: uppercase;
     }
 
@@ -202,7 +209,7 @@
       font-family: 'JetBrains Mono', monospace;
       font-weight: 900;
       color: #020c1b;
-      font-size: 1.1rem;
+      font-size: 16px;
     }
     .contact-strip {
       display: flex;
@@ -211,7 +218,7 @@
       align-items: center;
       margin-top: 6px;
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.78rem;
+      font-size: 12px;
       font-weight: 700;
     }
     .contact-strip a { color: #e2e8f0; text-decoration: none; }
@@ -221,20 +228,21 @@
       margin-top: 14px;
       padding-top: 14px;
       border-top: 1px solid rgba(0, 242, 254, 0.2);
-      font-size: 0.78rem;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 13px;
       line-height: 1.55;
       color: #cbd5e1;
     }
     .footer-declaration strong {
       color: #facc15;
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.74rem;
+      font-size: 12px;
       letter-spacing: 0.5px;
     }
 
     @media (max-width: 900px) {
       .pillar-grid { grid-template-columns: 1fr; }
-      .hero-title { font-size: 1.55rem; }
+      .hero-title { font-size: 24px; }
     }
   </style>
 </head>
@@ -261,40 +269,33 @@
       <p class="hero-copy">Reading single charts is common today. Building a disciplined, testable timing framework from the ground up—and verifying rules rather than repeating assumptions—is what drives Astro MAPs AI.</p>
     </div>
 
-    <!-- 1 NO. PILLARS (01 - 03) -->
+    <!-- ROW 1 (01 - 02) -->
     <div class="pillar-grid">
       <div class="pillar-card gold-tier">
         <div class="pillar-num">01 / Independent Research Side</div>
         <p class="pillar-text">Focused on time-cycle behavior across individual shares, IPOs, commodities, and sectors—not brokerage execution or registered fund management.</p>
       </div>
       <div class="pillar-card gold-tier">
-        <div class="pillar-num">02 / Pre-Telescope Sky Observation</div>
-        <p class="pillar-text">Ancient observers tracked planetary cycles, retrograde motion, and eclipses long before modern machines and telescopes—with roots reaching back to the Ramayana era.</p>
-      </div>
-      <div class="pillar-card gold-tier">
-        <div class="pillar-num">03 / AI Cross-Auditing (50+ Years)</div>
+        <div class="pillar-num">02 / AI Cross-Auditing (50+ Years)</div>
         <p class="pillar-text">Where tradition passed down belief without a single rulebook, AI lets us cross-audit 50+ years of historical data and possibilities in months for real authentication.</p>
       </div>
     </div>
 
-    <!-- 2 NO. CYCLES (04 - 06) -->
+    <!-- ROW 2 (03 - 04) -->
     <div class="pillar-grid">
       <div class="pillar-card cyan-tier">
-        <div class="pillar-num">04 / Earth Motion &amp; Natural Order</div>
+        <div class="pillar-num">03 / Earth Motion &amp; Natural Order</div>
         <p class="pillar-text">As the Earth moves and tilts, its changing angle relative to the Sun shapes solar rhythms across seasons, supports plant vitality, and pairs with lunar pull to drive ocean tides—showing a steady underlying order beneath shifting surface conditions.</p>
       </div>
       <div class="pillar-card cyan-tier">
-        <div class="pillar-num">05 / Life Timing &amp; Good Dates</div>
-        <p class="pillar-text">People use astrology across life—from the birth of a child to the end of life—and choose a good date to start a new business. In timing practice, a good date points to supportive lunar aspects, while still calling for structured verification.</p>
-      </div>
-      <div class="pillar-card cyan-tier">
-        <div class="pillar-num">06 / Lunar Phases &amp; Market-Tested Cycles</div>
+        <div class="pillar-num">04 / Lunar Phases &amp; Market-Tested Cycles</div>
         <p class="pillar-text">Observing Full Moon and New Moon chart activity alongside 50+ years of AI cross-audited history helps connect cyclical timing with tested market behavior rather than guesswork.</p>
       </div>
     </div>
 
+    <!-- BANNER (05) -->
     <div class="banner-card">
-      <div class="banner-num">07 / Open Timing Research for the World</div>
+      <div class="banner-num">05 / Open Timing Research for the World</div>
       <p class="pillar-text">Astro MAPs AI opens this structured, auditable cycle-timing research to the world so anyone can inspect historical dates, test timing windows, and observe market behavior with clarity.</p>
     </div>
 
@@ -303,8 +304,8 @@
         <img src="umesh.jpg" alt="Umesh Kumar Yadav" class="founder-photo" onerror="this.style.display='none'; document.getElementById('uy-fallback').style.display='flex';" />
         <div id="uy-fallback" class="avatar-ring">UY</div>
         <div>
-          <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: #00f2fe; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase;">Principal Architect</div>
-          <div style="font-size: 1.15rem; font-weight: 900; color: #ffffff; margin-top: 2px;">Umesh Kumar Yadav <span style="font-size: 0.82rem; font-weight: 600; color: #94a3b8;">• Astro MAPs AI</span></div>
+          <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #00f2fe; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase;">Principal Architect</div>
+          <div style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 18px; font-weight: 900; color: #ffffff; margin-top: 2px;">Umesh Kumar Yadav <span style="font-size: 13px; font-weight: 600; color: #94a3b8;">• Astro MAPs AI</span></div>
           <div class="contact-strip">
             <a href="mailto:yumesh1444@gmail.com">yumesh1444@gmail.com</a>
             <span style="color: #475569;">•</span>
@@ -313,9 +314,9 @@
         </div>
       </div>
 
-      <div style="text-align: right; font-size: 0.8rem; color: #94a3b8; font-family: 'JetBrains Mono', monospace;">
+      <div style="text-align: right; font-size: 12px; color: #94a3b8; font-family: 'JetBrains Mono', monospace;">
         <div>36+ YEARS MECHANICAL MARKET ARCHITECTURE</div>
-        <div style="color: #64748b; font-size: 0.74rem; margin-top: 3px;">© 2026 Astro MAPs AI • Sovereign Engine</div>
+        <div style="color: #64748b; font-size: 11px; margin-top: 3px;">© 2026 Astro MAPs AI • Sovereign Engine</div>
       </div>
       <div class="footer-declaration">
         <strong>IMPORTANT DISCLAIMER &amp; DECLARATION:</strong> Astro MAPs AI is an independent mathematical and planetary time-cycle research platform built strictly for educational and informational study—not a SEBI-registered investment adviser, research analyst, or portfolio manager. All time windows and historical correlations are research observations, not buy or sell calls; past results do not guarantee future performance, so always manage your risk and consult a SEBI-registered advisor before taking any trade.

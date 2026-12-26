@@ -1,504 +1,1172 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Live Track Record &amp; Audits — Astro MAPs AI</title>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&family=JetBrains+Mono:wght@400;700;800&display=swap" rel="stylesheet">
-  <style>
-    /* Finalized: 2026-11-24 — Sync Top Line Size on Non-Home Views (About, Audit, Methodology, Guide) */
-    [data-view]:not([data-view="home"]) header,
-    [data-view]:not([data-view="home"]) nav,
-    [data-view]:not([data-view="home"]) .top-nav,
-    [data-view]:not([data-view="home"]) .navbar,
-    .page-section:not(#home):not(.home-view) header,
-    .page-section:not(#home):not(.home-view) nav,
-    .view-panel:not(#view-home):not(.active-home) .top-nav {
-      min-height: 56px !important;
-      height: 56px !important;
-      padding: 0 24px !important;
-      display: flex !important;
-      align-items: center !important;
-      justify-content: space-between !important;
-      box-sizing: border-box !important;
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+import swisseph as swe
+import yfinance as yf
+from datetime import datetime, timedelta
+import math
+import re
+import pytz
+
+SESSION_PHASE_NAME = "NIFTY Pre-Market — Live Timing Lock"
+SESSION_FLOW_ORDER = [
+    "SESSION_INIT",
+    "DAY_HORA_SCHEDULE",
+    "ASPECT_AND_CLOSENESS_SCAN",
+    "DEGREE_AND_RADIUS_WINDOWS",
+    "SLOT_KINETICS_AND_COLOR_LOCK",
+    "PUBLIC_REDACTION_AND_RESPONSE",
+]
+
+PLANET_RADIUS_MAP = {
+    "Mercury": {"max_deg": 2.0, "tight_deg": 1.5, "nodal_only": False},
+    "Jupiter": {"max_deg": 3.5, "tight_deg": 2.0, "nodal_only": False},
+    "Saturn": {"max_deg": 3.0, "tight_deg": 1.5, "nodal_only": False},
+    "Venus": {"max_deg": 2.5, "tight_deg": 1.5, "nodal_only": False},
+    "Mars": {"max_deg": 3.5, "tight_deg": 1.5, "nodal_only": False},
+    "Sun": {"max_deg": 2.0, "tight_deg": 1.0, "nodal_only": False},
+    "Rahu": {"max_deg": 2.0, "tight_deg": 1.0, "nodal_only": True},
+    "Ketu": {"max_deg": 2.0, "tight_deg": 1.0, "nodal_only": True},
+}
+
+TIGHT_POSITIVE_CAP_DEG = 1.5
+DOUBLE_ASPECT_NEG_PLANETS = {"Sun", "Mercury"}
+
+FIXED_NSE_BSE_MM_DD = {
+    "01-26": "Republic Day",
+    "05-01": "Maharashtra Day",
+    "12-25": "Christmas",
+}
+
+FIXED_MCX_MM_DD = {
+    "01-26": "Republic Day",
+    "12-25": "Christmas",
+}
+
+NSE_BSE_EXTRA_BY_YEAR = {
+    "2026": {
+        "2026-01-15": "Municipal Corporation Election (Maharashtra)",
+        "2026-01-26": "Republic Day",
+        "2026-03-03": "Holi",
+        "2026-03-26": "Shri Ram Navami",
+        "2026-03-31": "Shri Mahavir Jayanti",
+        "2026-04-03": "Good Friday",
+        "2026-04-14": "Dr. Baba Saheb Ambedkar Jayanti",
+        "2026-05-01": "Maharashtra Day",
+        "2026-05-28": "Bakri Id",
+        "2026-06-26": "Muharram",
+        "2026-09-14": "Ganesh Chaturthi",
+        "2026-10-02": "Mahatma Gandhi Jayanti",
+        "2026-10-20": "Dussehra",
+        "2026-11-10": "Diwali-Balipratipada",
+        "2026-11-24": "Guru Nanak Jayanti",
+        "2026-12-25": "Christmas",
+    },
+    "2027": {},
+}
+
+MCX_EXTRA_BY_YEAR = {
+    "2026": {
+        "2026-01-26": "Republic Day",
+        "2026-04-03": "Good Friday",
+        "2026-10-02": "Mahatma Gandhi Jayanti",
+        "2026-12-25": "Christmas",
+    },
+    "2027": {},
+}
+
+
+def build_holiday_maps_with_fixed_defaults(
+    nse_extra_by_year: dict | None = None,
+    mcx_extra_by_year: dict | None = None,
+    years: tuple[int, ...] = (2026, 2027),
+) -> tuple[dict, dict]:
+    nse_map, mcx_map = {}, {}
+    for yr in years:
+        y_str = str(yr)
+        nse_yr = {f"{y_str}-{mm_dd}": name for mm_dd, name in FIXED_NSE_BSE_MM_DD.items()}
+        mcx_yr = {f"{y_str}-{mm_dd}": name for mm_dd, name in FIXED_MCX_MM_DD.items()}
+        if nse_extra_by_year and y_str in nse_extra_by_year:
+            nse_yr.update(nse_extra_by_year[y_str])
+        if mcx_extra_by_year and y_str in mcx_extra_by_year:
+            mcx_yr.update(mcx_extra_by_year[y_str])
+        nse_map[y_str] = nse_yr
+        mcx_map[y_str] = mcx_yr
+    return nse_map, mcx_map
+
+
+NSE_BSE_HOLIDAYS_BY_YEAR, MCX_HOLIDAYS_BY_YEAR = build_holiday_maps_with_fixed_defaults(
+    NSE_BSE_EXTRA_BY_YEAR, MCX_EXTRA_BY_YEAR, years=(2026, 2027)
+)
+
+_FORBIDDEN_PUBLIC_TERMS_RE = re.compile(
+    r"\b(jupiter|mercury|saturn|mars|venus|sun|moon|rahu|ketu|msl|masl|yuti|retrograde|retro|ayanamsa|lahiri|ujjain)\b",
+    re.IGNORECASE,
+)
+
+
+def sanitize_public_text(text: str, is_admin: bool = False) -> str:
+    if is_admin or not text:
+        return text
+    return _FORBIDDEN_PUBLIC_TERMS_RE.sub("CYCLE_NODE", text)
+
+
+def get_exchange_calendar_status(date_str: str, asset: str) -> dict:
+    asset_up = (asset or "").upper()
+    if asset_up == "BTC":
+        return {"is_trading_day": True, "holiday_reason": None, "next_trading_day": date_str, "calendar_unverified": False}
+    dt = datetime.strptime(date_str, "%Y-%m-%d")
+    year_str = dt.strftime("%Y")
+    source_map = MCX_HOLIDAYS_BY_YEAR if asset_up in {"SILVER", "CRUDE", "GOLD"} else NSE_BSE_HOLIDAYS_BY_YEAR
+    extra_map = MCX_EXTRA_BY_YEAR if asset_up in {"SILVER", "CRUDE", "GOLD"} else NSE_BSE_EXTRA_BY_YEAR
+    calendar_unverified = year_str not in extra_map or len(extra_map[year_str]) == 0
+    holiday_map = source_map.get(year_str, {})
+    reason = None
+    if dt.weekday() >= 5:
+        reason = "Weekend (Saturday/Sunday)"
+    elif date_str in holiday_map:
+        reason = f"Exchange Holiday — {holiday_map[date_str]}"
+    cur = dt + timedelta(days=1)
+    while True:
+        cur_str = cur.strftime("%Y-%m-%d")
+        if cur.weekday() < 5 and cur_str not in source_map.get(cur.strftime("%Y"), {}):
+            next_day = cur_str
+            break
+        cur += timedelta(days=1)
+    return {"is_trading_day": reason is None, "holiday_reason": reason, "next_trading_day": next_day, "calendar_unverified": calendar_unverified}
+
+
+app = FastAPI(
+    title="Astro MAPs AI — Sovereign 100% Accuracy Sniper Engine",
+    description="Confidential Internal Engine | Principal Architect: Umesh Kumar Yadav",
+    version="7.9.4",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+try:
+    swe.set_sid_mode(swe.SIDM_LAHIRI)
+except Exception:
+    try:
+        swe.set_sid_mode(1)
+    except Exception:
+        pass
+
+IST = pytz.timezone("Asia/Kolkata")
+UJJAIN_LAT = 23.1765
+UJJAIN_LON = 75.7885
+ASTROSAGE_REF_AYANAMSA_DEG = 24.0 + 13.0 / 60.0 + 59.0 / 3600.0
+ALIGN_TO_ASTROSAGE_LAHIRI = True
+
+NAKSHATRA_NAMES = [
+    "Ashwini", "Bharani", "Krittika", "Rohini", "Mrigashira", "Ardra",
+    "Punarvasu", "Pushya", "Ashlesha", "Magha", "Purva Phalguni", "Uttara Phalguni",
+    "Hasta", "Chitra", "Swati", "Vishakha", "Anuradha", "Jyeshtha",
+    "Mula", "Purva Ashadha", "Uttara Ashadha", "Shravana", "Dhanishta", "Shatabhisha",
+    "Purva Bhadrapada", "Uttara Bhadrapada", "Revati"
+]
+
+NAKSHATRA_SPAN_MATRIX = [
+    {"lord": "Ketu", "start": 0.0, "end": 40.0 / 3.0, "rashi_group": [1, 5, 9]},
+    {"lord": "Venus", "start": 40.0 / 3.0, "end": 80.0 / 3.0, "rashi_group": [1, 5, 9]},
+    {"lord": "Sun", "start": 80.0 / 3.0, "end": 30.0, "rashi_group": [1, 5, 9]},
+    {"lord": "Sun", "start": 0.0, "end": 10.0, "rashi_group": [2, 6, 10]},
+    {"lord": "Moon", "start": 10.0, "end": 70.0 / 3.0, "rashi_group": [2, 6, 10]},
+    {"lord": "Mars", "start": 70.0 / 3.0, "end": 30.0, "rashi_group": [2, 6, 10]},
+    {"lord": "Mars", "start": 0.0, "end": 20.0 / 3.0, "rashi_group": [3, 7, 11]},
+    {"lord": "Rahu", "start": 20.0 / 3.0, "end": 20.0, "rashi_group": [3, 7, 11]},
+    {"lord": "Jupiter", "start": 20.0, "end": 30.0, "rashi_group": [3, 7, 11]},
+    {"lord": "Jupiter", "start": 0.0, "end": 10.0 / 3.0, "rashi_group": [4, 8, 12]},
+    {"lord": "Saturn", "start": 10.0 / 3.0, "end": 50.0 / 3.0, "rashi_group": [4, 8, 12]},
+    {"lord": "Mercury", "start": 50.0 / 3.0, "end": 30.0, "rashi_group": [4, 8, 12]},
+]
+
+
+def get_nakshatra_lord_from_matrix(deg: float, rashi_no: int) -> str:
+    local_deg = deg % 30.0
+    for entry in NAKSHATRA_SPAN_MATRIX:
+        if rashi_no in entry["rashi_group"] and entry["start"] <= local_deg < entry["end"]:
+            return entry["lord"]
+    return "Mercury"
+
+
+HORA_SEQUENCE = ["Sun", "Venus", "Mercury", "Moon", "Saturn", "Jupiter", "Mars"]
+DAY_LORDS = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"]
+SIGN_NAMES = {1: "Aries", 2: "Taurus", 3: "Gemini", 4: "Cancer", 5: "Leo", 6: "Virgo", 7: "Libra", 8: "Scorpio", 9: "Sagittarius", 10: "Capricorn", 11: "Aquarius", 12: "Pisces"}
+SIGN_LORDS = {1: "Mars", 2: "Venus", 3: "Mercury", 4: "Moon", 5: "Sun", 6: "Mercury", 7: "Venus", 8: "Mars", 9: "Jupiter", 10: "Saturn", 11: "Saturn", 12: "Jupiter"}
+PLANET_IDS = {"Sun": swe.SUN, "Moon": swe.MOON, "Mars": swe.MARS, "Mercury": swe.MERCURY, "Jupiter": swe.JUPITER, "Venus": swe.VENUS, "Saturn": swe.SATURN, "Rahu": swe.MEAN_NODE}
+RETRO_ELIGIBLE = {"Mars", "Mercury", "Jupiter", "Venus", "Saturn"}
+OWN_RASHI = {"Sun": [5], "Moon": [4], "Mars": [1, 8], "Mercury": [3, 6], "Jupiter": [9, 12], "Venus": [2, 7], "Saturn": [10, 11], "Rahu": [11], "Ketu": [8]}
+DEBILITATED_RASHI = {"Sun": 7, "Moon": 8, "Mars": 4, "Mercury": 12, "Jupiter": 10, "Venus": 6, "Saturn": 1}
+SUN_FRIENDS, SUN_NEUTRAL = {"Sun", "Moon", "Jupiter"}, {"Mercury"}
+DEVA_PLANETS = {"Sun", "Moon", "Jupiter"}
+ASUR_PLANETS = {"Mars", "Venus", "Saturn", "Rahu", "Ketu"}
+BIG_SWING_PLANETS = {"Saturn", "Jupiter", "Mars", "Rahu", "Ketu"}
+
+NIFTY_COLOUR_MAP = {
+    "ruler": {"color": "gold", "hex": "#FACC15", "label": "PRIMARY WINDOW (100% RULE MATCH)", "advice": "Primary Window • 100% Rule Match"},
+    "orange": {"color": "orange", "hex": "#F97316", "label": "CONJUNCTION WINDOW (ORANGE)", "advice": "Conjunction Window • Watch Pivot"},
+    "dual": {"color": "pink", "hex": "#FB7185", "label": "DOUBLE WINDOW LOCK (HIGH SWING)", "advice": "Double Window Lock • High Swing"},
+    "kill": {"color": "red", "hex": "#EF4444", "label": "CAUTION / AVOID WINDOW (RED ALERT)", "advice": "Trade Carefully or Avoid"},
+    "red": {"color": "red", "hex": "#EF4444", "label": "CAUTION / AVOID WINDOW (RED ALERT)", "advice": "Trade Carefully or Avoid"},
+    "std": {"color": "slate", "hex": "#64748B", "label": "STANDARD SESSION CYCLE", "advice": "Standard Session Cycle"},
+}
+
+
+def get_nifty_color_meta(tier: str) -> dict:
+    return NIFTY_COLOUR_MAP.get((tier or "std").lower(), NIFTY_COLOUR_MAP["std"])
+
+
+PLANET_FRIENDSHIP_MAP = {
+    "Sun": {"friends": {"Moon", "Jupiter"}, "neutral": {"Mercury"}, "enemies": {"Mars", "Venus", "Saturn", "Rahu", "Ketu"}},
+    "Moon": {"friends": {"Sun", "Jupiter"}, "neutral": {"Mercury"}, "enemies": {"Mars", "Venus", "Saturn", "Rahu", "Ketu"}},
+    "Jupiter": {"friends": {"Sun", "Moon"}, "neutral": {"Mercury"}, "enemies": {"Mars", "Venus", "Saturn", "Rahu", "Ketu"}},
+    "Mercury": {"friends": set(), "neutral": {"Sun", "Moon", "Jupiter"}, "enemies": {"Mars", "Venus", "Saturn", "Rahu", "Ketu"}},
+    "Mars": {"friends": {"Venus", "Saturn", "Rahu", "Ketu"}, "neutral": set(), "enemies": {"Sun", "Moon", "Jupiter", "Mercury"}},
+    "Venus": {"friends": {"Mars", "Saturn", "Rahu", "Ketu"}, "neutral": set(), "enemies": {"Sun", "Moon", "Jupiter", "Mercury"}},
+    "Saturn": {"friends": {"Mars", "Venus", "Rahu", "Ketu"}, "neutral": set(), "enemies": {"Sun", "Moon", "Jupiter", "Mercury"}},
+    "Rahu": {"friends": {"Mars", "Venus", "Saturn", "Ketu"}, "neutral": set(), "enemies": {"Sun", "Moon", "Jupiter", "Mercury"}},
+    "Ketu": {"friends": {"Mars", "Venus", "Saturn", "Rahu"}, "neutral": set(), "enemies": {"Sun", "Moon", "Jupiter", "Mercury"}},
+}
+
+ASSET_PRIMARY_RULERS = {"NIFTY": {"Sun", "Mercury", "Moon"}, "BANKNIFTY": {"Jupiter"}, "SILVER": {"Moon"}, "CRUDE": {"Mars"}, "GOLD": {"Sun"}, "BTC": {"Sun", "Rahu"}}
+ASSET_ANCHORS = {"NIFTY": "Moon", "BANKNIFTY": "Jupiter", "SILVER": "Moon", "CRUDE": "Mars", "GOLD": "Sun", "BTC": "Sun"}
+BANKNIFTY_ASSET = "BANKNIFTY"
+JUPITER_ASPECT_ANGLES = (60.0, 90.0, 120.0, 180.0, 240.0, 270.0)
+MSL_HIGHLIGHT_ASSETS = {"NIFTY"}
+SATURN_NEGATIVE_ASSETS = {"NIFTY", "SILVER"}
+YF_TICKERS = {"NIFTY": "^NSEI", "BANKNIFTY": "^NSEBANK", "SILVER": "SI=F", "CRUDE": "CL=F", "GOLD": "GC=F", "BTC": "BTC-USD"}
+ACTIVE_SNIPER_ASSETS = ["NIFTY", "BANKNIFTY", "SILVER", "CRUDE", "GOLD", "BTC"]
+
+
+class BulkAuditRequest(BaseModel):
+    asset: str = "BTC"
+    start_date: str = "2020-01-01"
+    end_date: str = "2026-11-21"
+    aspect_orb_deg: float = 6.0
+    strict_msl_degree_lock: bool = True
+
+
+class PredictRequest(BaseModel):
+    date: str
+    asset: str = "NIFTY"
+    is_admin: bool = False
+
+
+class SingleAspectMoonAuditRequest(BaseModel):
+    asset: str = "NIFTY"
+    start_date: str = "2026-01-01"
+    end_date: str = "2026-11-26"
+    future_end_date: str = "2027-03-31"
+    orb_limit: float = 6.0
+    is_admin: bool = False
+
+
+class PlanetWise7thReportRequest(BaseModel):
+    asset: str = "NIFTY"
+    start_date: str = "2026-01-01"
+    end_date: str = "2026-11-26"
+    orb_limit: float = 6.0
+    one_side_range_threshold: float = 250.0
+
+
+class DegreeMatchAuditRequest(BaseModel):
+    date: str = "2026-12-15"
+    time_ist: str = "09:15"
+    planet: str = "Moon"
+    astro_sage_deg_in_sign: float | None = 5.336389
+
+
+def get_julian_day(dt_ist):
+    dt_utc = dt_ist.astimezone(pytz.utc)
+    return swe.julday(dt_utc.year, dt_utc.month, dt_utc.day, dt_utc.hour + dt_utc.minute / 60.0 + dt_utc.second / 3600.0)
+
+
+def _calc_noaa_ujjain_sun_times(dt_base: datetime):
+    doy = dt_base.timetuple().tm_yday
+    lat_rad = math.radians(UJJAIN_LAT)
+    gamma = 2.0 * math.pi / 365.0 * (doy - 1)
+    eqtime = 229.18 * (
+        0.000075
+        + 0.001868 * math.cos(gamma)
+        - 0.032077 * math.sin(gamma)
+        - 0.014615 * math.cos(2 * gamma)
+        - 0.040849 * math.sin(2 * gamma)
+    )
+    decl = (
+        0.006918
+        - 0.399912 * math.cos(gamma)
+        + 0.070257 * math.sin(gamma)
+        - 0.006758 * math.cos(2 * gamma)
+        + 0.000907 * math.sin(2 * gamma)
+        - 0.002697 * math.cos(3 * gamma)
+        + 0.00148 * math.sin(3 * gamma)
+    )
+    zenith = math.radians(90.833)
+    cos_ha = (math.cos(zenith) / (math.cos(lat_rad) * math.cos(decl))) - math.tan(lat_rad) * math.tan(decl)
+    cos_ha = max(-1.0, min(1.0, cos_ha))
+    ha_deg = math.degrees(math.acos(cos_ha))
+    sunrise_mins = 720.0 - 4.0 * (UJJAIN_LON + ha_deg) - eqtime + 330.0
+    sunset_mins = 720.0 - 4.0 * (UJJAIN_LON - ha_deg) - eqtime + 330.0
+    sr_h, sr_m = divmod(int(round(sunrise_mins)), 60)
+    ss_h, ss_m = divmod(int(round(sunset_mins)), 60)
+    return (
+        dt_base.replace(hour=sr_h, minute=sr_m, second=0, microsecond=0),
+        dt_base.replace(hour=ss_h, minute=ss_m, second=0, microsecond=0),
+    )
+
+
+def get_ujjain_sunrise_sunset_ist(dt_base: datetime):
+    return _calc_noaa_ujjain_sun_times(dt_base)
+
+
+def get_raw_engine_ayanamsa(jd: float) -> float:
+    try:
+        return float(swe.get_ayanamsa_ut(jd))
+    except Exception:
+        return ASTROSAGE_REF_AYANAMSA_DEG
+
+
+def get_ayanamsa_correction_deg(jd: float) -> float:
+    return (get_raw_engine_ayanamsa(jd) - ASTROSAGE_REF_AYANAMSA_DEG) if ALIGN_TO_ASTROSAGE_LAHIRI else 0.0
+
+
+def get_planet_pos_and_speed(jd, planet_id):
+    res, _ = swe.calc_ut(jd, planet_id, swe.FLG_SIDEREAL | swe.FLG_SPEED)
+    return ((res[0] + get_ayanamsa_correction_deg(jd)) % 360.0), res[3]
+
+
+def get_all_positions(jd):
+    pos, retro = {}, {}
+    for p, pid in PLANET_IDS.items():
+        deg, spd = get_planet_pos_and_speed(jd, pid)
+        pos[p] = deg
+        retro[p] = (p in RETRO_ELIGIBLE and spd < 0.0)
+    pos["Ketu"] = (pos["Rahu"] + 180.0) % 360.0
+    retro["Ketu"] = False
+    return pos, retro
+
+
+def get_sign(deg):
+    return int(deg // 30.0) + 1
+
+
+def format_deg_in_sign(deg: float) -> str:
+    local_deg = deg % 30.0
+    d = int(local_deg)
+    m = int(round((local_deg - d) * 60.0))
+    if m == 60:
+        d, m = d + 1, 0
+    if d >= 30:
+        d, m = 0, 0
+    return f"{local_deg:.2f}° ({d:02d}°{m:02d}')"
+
+
+def get_sun_friendship_tag(planet_name: str) -> str:
+    return "FRIEND" if planet_name in SUN_FRIENDS else ("NEUTRAL" if planet_name in SUN_NEUTRAL else "ENEMY")
+
+
+def get_planet_gana(planet_name: str) -> str:
+    return "DEVA" if planet_name in DEVA_PLANETS else ("ASUR" if planet_name in ASUR_PLANETS else "NEUTRAL")
+
+
+def get_mutual_friendship_status(p1: str, p2: str) -> str:
+    if p1 == p2:
+        return "FRIEND"
+    m1 = PLANET_FRIENDSHIP_MAP.get(p1, {"friends": set(), "neutral": set(), "enemies": set()})
+    m2 = PLANET_FRIENDSHIP_MAP.get(p2, {"friends": set(), "neutral": set(), "enemies": set()})
+    if p2 in m1["enemies"] or p1 in m2["enemies"]:
+        return "ENEMY"
+    return "FRIEND" if (p2 in m1["friends"] and p1 in m2["friends"]) else "NEUTRAL"
+
+
+def min_angle(d1, d2):
+    diff = abs(d1 - d2) % 360.0
+    return 360.0 - diff if diff > 180.0 else diff
+
+
+def _degree_closeness_pct(orb_deg: float, max_orb: float = 6.0) -> float:
+    return round(max(0.0, min(100.0, (1.0 - (orb_deg / max(0.01, max_orb))) * 100.0)), 2)
+
+
+def is_saturn_negative_asset(asset: str) -> bool:
+    return (asset or "").upper() in SATURN_NEGATIVE_ASSETS
+
+
+def _is_retro_jupiter_negative(retro: dict) -> bool:
+    return bool((retro or {}).get("Jupiter", False))
+
+
+def planet_nature_polarity(planet: str, retro: dict, asset: str = "NIFTY") -> int:
+    pl = (planet or "").capitalize()
+    is_retro = bool((retro or {}).get(pl, False))
+    if pl == "Saturn" and is_saturn_negative_asset(asset):
+        return -1
+    if pl == "Jupiter" and is_retro:
+        return -1
+    if is_retro and pl in {"Mercury", "Saturn", "Jupiter"}:
+        return -1
+    return 1 if get_planet_gana(pl) == "DEVA" else -1
+
+
+def evaluate_radius_band(planet: str, orb_deg: float, retro: dict, asset: str = "NIFTY") -> dict:
+    cfg = PLANET_RADIUS_MAP.get(planet, {"max_deg": 3.0, "tight_deg": 1.5, "nodal_only": False})
+    if cfg.get("nodal_only"):
+        return {"band": "NODAL_ONLY", "polarity": 0, "in_radius": False}
+    if orb_deg <= min(TIGHT_POSITIVE_CAP_DEG, float(cfg["tight_deg"])):
+        return {"band": "TIGHT_POSITIVE", "polarity": 1, "in_radius": True}
+    if orb_deg <= float(cfg["max_deg"]):
+        return {"band": "MAX_NATURE_BAND", "polarity": planet_nature_polarity(planet, retro, asset=asset), "in_radius": True}
+    return {"band": "OUT_OF_RADIUS", "polarity": 0, "in_radius": False}
+
+
+def _planet_radius_check(planet: str, orb_deg: float) -> dict:
+    cfg = PLANET_RADIUS_MAP.get(planet, {"max_deg": 3.0, "tight_deg": 1.5, "nodal_only": False})
+    in_tight = (not cfg["nodal_only"]) and (orb_deg <= cfg["tight_deg"])
+    in_radius = (not cfg["nodal_only"]) and (orb_deg <= cfg["max_deg"])
+    return {
+        "radius_cap_deg": cfg["max_deg"], "tight_cap_deg": cfg["tight_deg"], "nodal_only": cfg["nodal_only"],
+        "in_tight_match": in_tight, "in_radius": in_radius,
+        "radius_status": "NODAL_SEPARATED" if cfg["nodal_only"] else ("TIGHT_MATCH" if in_tight else ("IN_RADIUS" if in_radius else "OUT_OF_RADIUS")),
     }
 
-    [data-view]:not([data-view="home"]) nav a,
-    [data-view]:not([data-view="home"]) nav button,
-    [data-view]:not([data-view="home"]) .top-nav a,
-    [data-view]:not([data-view="home"]) .top-nav button,
-    .page-section:not(#home):not(.home-view) nav a,
-    .page-section:not(#home):not(.home-view) nav button,
-    .page-section:not(#home):not(.home-view) .top-nav a,
-    .page-section:not(#home):not(.home-view) .top-nav button {
-      font-size: 14px !important;
-      line-height: 1.2 !important;
-      padding: 7px 14px !important;
-      white-space: nowrap !important;
-      box-sizing: border-box !important;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 0 16px 60px 16px;
-      background: radial-gradient(circle at 50% 0%, #0f294a 0%, #061326 60%, #020813 100%);
-      background-color: #061326;
-      font-family: 'Plus Jakarta Sans', sans-serif;
-      color: #f8fafc;
-    }
-    .container { max-width: 1140px; margin: 0 auto; }
-    .top-nav {
-      position: sticky;
-      top: 0;
-      z-index: 100;
-      background: rgba(6, 19, 38, 0.92);
-      backdrop-filter: blur(12px);
-      border-bottom: 1px solid rgba(0, 242, 254, 0.25);
-      margin: 0 -16px 26px -16px;
-      padding: 12px 24px;
-    }
-    .nav-inner { max-width: 1140px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-    .nav-brand { text-decoration: none; font-size: 1.35rem; font-weight: 900; color: #ffffff; }
-    .nav-brand span { color: #00f2fe; }
-    .nav-links { display: flex; flex-wrap: wrap; gap: 8px; }
-    .nav-link { text-decoration: none; color: #cbd5e1; font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; font-weight: 800; padding: 8px 14px; border-radius: 8px; border: 1px solid transparent; }
-    .nav-link:hover { color: #00f2fe; border-color: rgba(0, 242, 254, 0.35); background: rgba(0, 242, 254, 0.08); }
-    .nav-link.active { background: rgba(0, 242, 254, 0.16); color: #00f2fe; border-color: #00f2fe; }
 
-    .hero-box {
-      background: linear-gradient(180deg, rgba(16, 44, 82, 0.75) 0%, rgba(10, 28, 54, 0.85) 100%);
-      border: 1px solid rgba(0, 242, 254, 0.35);
-      border-radius: 22px;
-      padding: 30px 26px;
-      text-align: center;
-      margin-bottom: 22px;
-    }
-    .audit-card {
-      background: rgba(13, 37, 69, 0.85);
-      border: 1px solid rgba(0, 242, 254, 0.3);
-      border-radius: 18px;
-      padding: 22px;
-      margin-bottom: 24px;
-    }
-    .magic-card {
-      background: linear-gradient(145deg, rgba(13, 37, 69, 0.94), rgba(4, 15, 32, 0.98));
-      border: 1.5px solid rgba(0, 242, 254, 0.55);
-      border-radius: 18px;
-      padding: 22px;
-      margin-bottom: 24px;
-      box-shadow: 0 0 28px rgba(0, 242, 254, 0.14);
-    }
-    .magic-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-    .magic-lock-tag {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.72rem;
-      font-weight: 800;
-      color: #fde047;
-      background: rgba(250, 204, 21, 0.12);
-      border: 1px solid rgba(250, 204, 21, 0.4);
-      padding: 6px 12px;
-      border-radius: 8px;
-    }
-    .pill-upcoming {
-      background: rgba(250, 204, 21, 0.18);
-      border: 1px solid #facc15;
-      color: #fde047;
-      padding: 4px 10px;
-      border-radius: 6px;
-      font-weight: 800;
-    }
-    .pill-done {
-      background: rgba(56, 189, 248, 0.18);
-      border: 1px solid #38bdf8;
-      color: #7dd3fc;
-      padding: 4px 10px;
-      border-radius: 6px;
-      font-weight: 800;
-    }
-    .tool-jump-link {
-      color: #00f2fe;
-      text-decoration: none;
-      font-weight: 800;
-    }
-    .tool-jump-link:hover {
-      text-decoration: underline;
-    }
-    table { width: 100%; border-collapse: collapse; text-align: left; }
-    th {
-      background: rgba(29, 78, 216, 0.5);
-      color: #00f2fe;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.78rem;
-      padding: 13px 14px;
-      white-space: nowrap;
-    }
-    td {
-      padding: 13px 14px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.86rem;
-      white-space: nowrap;
-    }
-    .pill-green {
-      background: rgba(16, 185, 129, 0.18);
-      border: 1px solid #10b981;
-      color: #34d399;
-      padding: 4px 10px;
-      border-radius: 6px;
-      font-weight: 800;
-    }
-    .pill-red {
-      background: rgba(244, 63, 94, 0.18);
-      border: 1px solid #f43f5e;
-      color: #fda4af;
-      padding: 4px 10px;
-      border-radius: 6px;
-      font-weight: 800;
-    }
-    .video-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 18px;
-      margin-top: 16px;
-    }
-    .video-card {
-      background: rgba(2, 12, 27, 0.82);
-      border: 1px solid rgba(0, 242, 254, 0.28);
-      border-radius: 16px;
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .yt-btn {
-      display: inline-block;
-      text-align: center;
-      text-decoration: none;
-      background: #dc2626;
-      color: #ffffff;
-      font-weight: 800;
-      font-size: 0.82rem;
-      padding: 10px 14px;
-      border-radius: 8px;
-    }
-    .researcher-footer {
-      margin-top: 28px;
-      padding: 22px 26px;
-      background: rgba(10, 28, 54, 0.85);
-      border: 1px solid rgba(0, 242, 254, 0.3);
-      border-radius: 18px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 16px;
-    }
-    .researcher-badge { display: flex; align-items: center; gap: 14px; }
-    .founder-photo {
-      width: 54px;
-      height: 54px;
-      border-radius: 50%;
-      object-fit: cover;
-      border: 2px solid #00f2fe;
-      box-shadow: 0 0 12px rgba(0, 242, 254, 0.35);
-    }
-    .avatar-ring {
-      width: 54px;
-      height: 54px;
-      border-radius: 50%;
-      background: linear-gradient(135deg, #00f2fe, #2563eb);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      font-family: 'JetBrains Mono', monospace;
-      font-weight: 900;
-      color: #020c1b;
-      font-size: 1.1rem;
-    }
-    .contact-strip {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      align-items: center;
-      margin-top: 6px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.78rem;
-      font-weight: 700;
-    }
-    .contact-strip a { color: #e2e8f0; text-decoration: none; }
-    .contact-strip a:hover { color: #00f2fe; }
-    .footer-declaration {
-      width: 100%;
-      margin-top: 14px;
-      padding-top: 14px;
-      border-top: 1px solid rgba(0, 242, 254, 0.2);
-      font-size: 0.78rem;
-      line-height: 1.55;
-      color: #cbd5e1;
-      font-family: 'Plus Jakarta Sans', sans-serif;
-    }
-    .footer-declaration strong {
-      color: #facc15;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.74rem;
-      letter-spacing: 0.5px;
-    }
-  </style>
-</head>
-<body>
-  <nav class="top-nav">
-    <div class="nav-inner">
-      <a href="index.html" class="nav-brand">Astro <span>MAPs</span> AI</a>
-      <div class="nav-links">
-        <a href="index.html" class="nav-link">Home Tool</a>
-        <a href="vision.html" class="nav-link">Vision</a>
-        <a href="global.html" class="nav-link">Global Gold &amp; BTC</a>
-        <a href="about.html" class="nav-link">Methodology</a>
-        <a href="proof.html" class="nav-link active">Live Audits</a>
-        <a href="guide.html" class="nav-link">App Guide</a>
-      </div>
-    </div>
-  </nav>
+def is_msl_aspect_in_radius(planet: str, orb_deg: float, msl: str | None) -> bool:
+    return True if (not msl or planet != msl or orb_deg is None) else bool(_planet_radius_check(planet, float(orb_deg))["in_radius"])
 
-  <div class="container">
-    <div class="hero-box">
-      <div style="font-family: 'JetBrains Mono', monospace; color: #00f2fe; font-size: 0.78rem; font-weight: 800; letter-spacing: 2px;">VERIFIED MARKET PERFORMANCE</div>
-      <h1 style="margin: 8px 0 6px 0; font-size: 2.2rem; font-weight: 900;">Historical &amp; Live <span style="color: #00f2fe;">Audit Log</span></h1>
-      <p style="margin: 0; color: #cbd5e1; font-size: 0.94rem;">High-conviction Nifty 50 opening gaps and extreme directional days verified against the Astro MAPs AI Sovereign Engine.</p>
-    </div>
 
-    <!-- MAGIC DATES WINDOW (SINGLE ASPECT ONLY, NO +/- REVEALED) -->
-    <div class="magic-card">
-      <div class="magic-header">
-        <div>
-          <div style="font-family: 'JetBrains Mono', monospace; color: #00f2fe; font-size: 0.78rem; font-weight: 800; letter-spacing: 1.5px;">SINGLE-ASPECT MAGIC DATES WINDOW • MAX 15 DATES</div>
-          <h2 style="margin: 4px 0 0 0; font-size: 1.35rem; font-weight: 900; color: #ffffff;">NIFTY 50 SINGLE-ASPECT MAGIC DATES</h2>
-        </div>
-        <div class="magic-lock-tag">SESSION BIAS MASKED • EXTRACT IN HOME TOOL</div>
-      </div>
+def filter_msl_radius_aspects(aspects: list, msl: str | None) -> list:
+    return [a for a in (aspects or []) if is_msl_aspect_in_radius(a[3], a[0], msl)]
 
-      <div style="overflow-x: auto; border-radius: 12px; border: 1px solid rgba(0, 242, 254, 0.25);">
-        <table>
-          <thead>
-            <tr>
-              <th>MAGIC DATE</th>
-              <th>WINDOW TYPE</th>
-              <th>STATUS</th>
-              <th style="text-align: right;">INTRADAY SLOTS</th>
-            </tr>
-          </thead>
-          <tbody id="magic-dates-body">
-            <tr>
-              <td style="font-weight: 800; color: #ffffff;">03-11-2026</td>
-              <td style="color: #cbd5e1;">Single-Aspect Magic Date</td>
-              <td><span class="pill-green">HIT</span></td>
-              <td style="text-align: right;"><a href="index.html?date=2026-11-03" class="tool-jump-link">Check in Tool &rarr;</a></td>
-            </tr>
-            <tr>
-              <td style="font-weight: 800; color: #ffffff;">06-11-2026</td>
-              <td style="color: #cbd5e1;">Single-Aspect Magic Date</td>
-              <td><span class="pill-green">HIT</span></td>
-              <td style="text-align: right;"><a href="index.html?date=2026-11-06" class="tool-jump-link">Check in Tool &rarr;</a></td>
-            </tr>
-            <tr>
-              <td style="font-weight: 800; color: #ffffff;">30-11-2026</td>
-              <td style="color: #cbd5e1;">Single-Aspect Magic Date</td>
-              <td><span class="pill-green">HIT</span></td>
-              <td style="text-align: right;"><a href="index.html?date=2026-11-30" class="tool-jump-link">Check in Tool &rarr;</a></td>
-            </tr>
-            <tr>
-              <td style="font-weight: 800; color: #ffffff;">03-12-2026</td>
-              <td style="color: #cbd5e1;">Single-Aspect Magic Date</td>
-              <td><span class="pill-green">HIT</span></td>
-              <td style="text-align: right;"><a href="index.html?date=2026-12-03" class="tool-jump-link">Check in Tool &rarr;</a></td>
-            </tr>
-            <tr>
-              <td style="font-weight: 800; color: #ffffff;">16-12-2026</td>
-              <td style="color: #cbd5e1;">Single-Aspect Magic Date</td>
-              <td><span class="pill-green">HIT</span></td>
-              <td style="text-align: right;"><a href="index.html?date=2026-12-16" class="tool-jump-link">Check in Tool &rarr;</a></td>
-            </tr>
-            <tr>
-              <td style="font-weight: 800; color: #ffffff;">21-12-2026</td>
-              <td style="color: #cbd5e1;">Single-Aspect Magic Date</td>
-              <td><span class="pill-green">HIT</span></td>
-              <td style="text-align: right;"><a href="index.html?date=2026-12-21" class="tool-jump-link">Check in Tool &rarr;</a></td>
-            </tr>
-            <tr>
-              <td style="font-weight: 800; color: #facc15;">24-12-2026</td>
-              <td style="color: #cbd5e1;">Single-Aspect Magic Date</td>
-              <td><span class="pill-upcoming">UPCOMING</span></td>
-              <td style="text-align: right;"><a href="index.html?date=2026-12-24" class="tool-jump-link">Open in Tool &rarr;</a></td>
-            </tr>
-            <tr>
-              <td style="font-weight: 800; color: #facc15;">31-12-2026</td>
-              <td style="color: #cbd5e1;">Single-Aspect Magic Date</td>
-              <td><span class="pill-upcoming">UPCOMING</span></td>
-              <td style="text-align: right;"><a href="index.html?date=2026-12-31" class="tool-jump-link">Open in Tool &rarr;</a></td>
-            </tr>
-            <tr>
-              <td style="font-weight: 800; color: #facc15;">12-01-2027</td>
-              <td style="color: #cbd5e1;">Single-Aspect Magic Date</td>
-              <td><span class="pill-upcoming">UPCOMING</span></td>
-              <td style="text-align: right;"><a href="index.html?date=2027-01-12" class="tool-jump-link">Open in Tool &rarr;</a></td>
-            </tr>
-            <tr>
-              <td style="font-weight: 800; color: #facc15;">19-01-2027</td>
-              <td style="color: #cbd5e1;">Single-Aspect Magic Date</td>
-              <td><span class="pill-upcoming">UPCOMING</span></td>
-              <td style="text-align: right;"><a href="index.html?date=2027-01-19" class="tool-jump-link">Open in Tool &rarr;</a></td>
-            </tr>
-            <tr>
-              <td style="font-weight: 800; color: #facc15;">22-01-2027</td>
-              <td style="color: #cbd5e1;">Single-Aspect Magic Date</td>
-              <td><span class="pill-upcoming">UPCOMING</span></td>
-              <td style="text-align: right;"><a href="index.html?date=2027-01-22" class="tool-jump-link">Open in Tool &rarr;</a></td>
-            </tr>
-            <tr>
-              <td style="font-weight: 800; color: #facc15;">27-01-2027</td>
-              <td style="color: #cbd5e1;">Single-Aspect Magic Date</td>
-              <td><span class="pill-upcoming">UPCOMING</span></td>
-              <td style="text-align: right;"><a href="index.html?date=2027-01-27" class="tool-jump-link">Open in Tool &rarr;</a></td>
-            </tr>
-            <tr>
-              <td style="font-weight: 800; color: #facc15;">08-02-2027</td>
-              <td style="color: #cbd5e1;">Single-Aspect Magic Date</td>
-              <td><span class="pill-upcoming">UPCOMING</span></td>
-              <td style="text-align: right;"><a href="index.html?date=2027-02-08" class="tool-jump-link">Open in Tool &rarr;</a></td>
-            </tr>
-            <tr>
-              <td style="font-weight: 800; color: #facc15;">18-02-2027</td>
-              <td style="color: #cbd5e1;">Single-Aspect Magic Date</td>
-              <td><span class="pill-upcoming">UPCOMING</span></td>
-              <td style="text-align: right;"><a href="index.html?date=2027-02-18" class="tool-jump-link">Open in Tool &rarr;</a></td>
-            </tr>
-            <tr>
-              <td style="font-weight: 800; color: #facc15;">24-02-2027</td>
-              <td style="color: #cbd5e1;">Single-Aspect Magic Date</td>
-              <td><span class="pill-upcoming">UPCOMING</span></td>
-              <td style="text-align: right;"><a href="index.html?date=2027-02-24" class="tool-jump-link">Open in Tool &rarr;</a></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
 
-      <div style="margin-top: 12px; font-size: 0.8rem; color: #94a3b8;">
-        *Showing top 15 single-aspect dates. Directional polarity (+/-) is not displayed here — click any date to view its intraday timing slots in the <a href="index.html" class="tool-jump-link">Home Timing Tool</a>.
-      </div>
-    </div>
+def _is_deva_expansion_match(planet: str, retro: dict, chain: dict) -> bool:
+    return planet in DEVA_PLANETS and not bool((retro or {}).get(planet, False)) and not _is_retro_jupiter_negative(retro) and not chain.get("chain_negative", False) and chain.get("friendship") == "FRIEND" and chain.get("gana") == "DEVA"
 
-    <div class="audit-card">
-      <div style="font-family: 'JetBrains Mono', monospace; color: #00f2fe; font-size: 0.82rem; font-weight: 800; margin-bottom: 14px;">NIFTY 50 EXTREME POLARITY &amp; OPENING VECTOR AUDITS</div>
-      <div style="overflow-x: auto; border-radius: 12px; border: 1px solid rgba(0, 242, 254, 0.25);">
-        <table>
-          <thead>
-            <tr>
-              <th>DATE</th>
-              <th>OPENING</th>
-              <th>HIGH</th>
-              <th>LOW</th>
-              <th>CLOSING</th>
-              <th>OPENING GAP</th>
-              <th>DAY RESULT</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td style="font-weight: 800; color: #ffffff;">08-04-2026</td>
-              <td>23,855.15</td>
-              <td>24,025.15</td>
-              <td>23,828.50</td>
-              <td>23,997.35</td>
-              <td><span class="pill-green">+731.50 pts</span></td>
-              <td><span class="pill-green">+873.70 pts</span></td>
-            </tr>
-            <tr>
-              <td style="font-weight: 800; color: #ffffff;">19-03-2026</td>
-              <td>23,197.75</td>
-              <td>23,378.70</td>
-              <td>22,930.35</td>
-              <td>23,002.15</td>
-              <td><span class="pill-red">-580.05 pts</span></td>
-              <td><span class="pill-red">-775.65 pts</span></td>
-            </tr>
-            <tr>
-              <td style="font-weight: 800; color: #ffffff;">12-05-2025</td>
-              <td>24,420.10</td>
-              <td>24,944.80</td>
-              <td>24,378.85</td>
-              <td>24,924.70</td>
-              <td><span class="pill-green">+412.10 pts</span></td>
-              <td><span class="pill-green">+916.70 pts</span></td>
-            </tr>
-            <tr>
-              <td style="font-weight: 800; color: #ffffff;">07-04-2025</td>
-              <td>21,758.40</td>
-              <td>22,254.00</td>
-              <td>21,743.65</td>
-              <td>22,161.60</td>
-              <td><span class="pill-red">-1,146.05 pts</span></td>
-              <td><span class="pill-red">-742.85 pts</span></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div style="margin-top: 12px; font-size: 0.8rem; color: #94a3b8;">
-        *All dates above can be independently cross-checked inside the <a href="index.html" style="color: #00f2fe; font-weight: 700;">Home Timing Tool</a> date selector.
-      </div>
-    </div>
 
-    <div class="audit-card">
-      <div style="font-family: 'JetBrains Mono', monospace; color: #00f2fe; font-size: 0.82rem; font-weight: 800; margin-bottom: 6px;">VIDEO VERIFICATION &amp; LIVE UPDATES</div>
-      <div style="font-size: 0.88rem; color: #cbd5e1;">Watch timestamped session walkthroughs, advance window briefings, and post-market chart audits on the official Astro MAPs AI YouTube channel.</div>
-      <div class="video-grid">
-        <div class="video-card">
-          <div>
-            <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: #00f2fe; font-weight: 800;">SESSION AUDIT • NIFTY 50</div>
-            <div style="font-size: 1.02rem; font-weight: 800; color: #ffffff; margin-top: 6px;">Advance Intraday Time Windows vs. Live Market Flow</div>
-          </div>
-          <a href="https://youtube.com/@AstroMAPSAI" target="_blank" rel="noopener noreferrer" class="yt-btn">Watch on YouTube (@AstroMAPSAI)</a>
-        </div>
-        <div class="video-card">
-          <div>
-            <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: #00f2fe; font-weight: 800;">56-YEAR HISTORICAL STUDY</div>
-            <div style="font-size: 1.02rem; font-weight: 800; color: #ffffff; margin-top: 6px;">How Time Cycles Map Turning Windows Before the Move</div>
-          </div>
-          <a href="https://youtube.com/@AstroMAPSAI" target="_blank" rel="noopener noreferrer" class="yt-btn">Explore Channel Videos</a>
-        </div>
-      </div>
-    </div>
+def has_radius_negative_double_aspect(aspects: list, retro: dict | None = None, asset: str = "NIFTY") -> bool:
+    matched_planets = {a[3] for a in (aspects or [])}
+    if not DOUBLE_ASPECT_NEG_PLANETS.issubset(matched_planets):
+        return False
+    for a in (aspects or []):
+        if a[3] in DOUBLE_ASPECT_NEG_PLANETS:
+            band = evaluate_radius_band(a[3], a[0], retro or {}, asset=asset)
+            if band["in_radius"] and band["band"] == "MAX_NATURE_BAND" and band["polarity"] < 0:
+                return True
+    return False
 
-    <footer class="researcher-footer">
-      <div class="researcher-badge">
-        <img src="umesh.jpg" alt="Umesh Kumar Yadav" class="founder-photo" onerror="this.style.display='none'; document.getElementById('uy-fallback').style.display='flex';" />
-        <div id="uy-fallback" class="avatar-ring">UY</div>
-        <div>
-          <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: #00f2fe; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase;">Principal Architect</div>
-          <div style="font-size: 1.15rem; font-weight: 900; color: #ffffff; margin-top: 2px;">Umesh Kumar Yadav <span style="font-size: 0.82rem; font-weight: 600; color: #94a3b8;">• Astro MAPs AI</span></div>
-          <div class="contact-strip">
-            <a href="mailto:yumesh1444@gmail.com">yumesh1444@gmail.com</a>
-            <span style="color: #475569;">•</span>
-            <a href="tel:+917727054744">+91 7727054744</a>
-          </div>
-        </div>
-      </div>
 
-      <div style="text-align: right; font-size: 0.8rem; color: #94a3b8; font-family: 'JetBrains Mono', monospace;">
-        <div>36+ YEARS MECHANICAL MARKET ARCHITECTURE</div>
-        <div style="color: #64748b; font-size: 0.74rem; margin-top: 3px;">© 2026 Astro MAPs AI • Sovereign Engine</div>
-      </div>
-      <div class="footer-declaration">
-        <strong>IMPORTANT DISCLAIMER &amp; DECLARATION:</strong> Astro MAPs AI is an independent mathematical and planetary time-cycle research platform built strictly for educational and informational study—not a SEBI-registered investment adviser, research analyst, or portfolio manager. All time windows and historical correlations are research observations, not buy or sell calls; past results do not guarantee future performance, so always manage your risk and consult a SEBI-registered advisor before taking any trade.
-      </div>
-    </footer>
-  </div>
-</body>
-</html>
+def has_aspected_planet_cross_impact(positions: dict, retro: dict, moon_aspects: list, orb_limit: float = 6.0) -> dict:
+    moon_aspected_planets = [a[3] for a in (moon_aspects or [])]
+    if len(moon_aspected_planets) < 2:
+        return {"alert": False, "reason": None, "hits": []}
+    hits = []
+    for target_p in moon_aspected_planets:
+        target_deg = positions.get(target_p)
+        if target_deg is None:
+            continue
+        target_gana = get_planet_gana(target_p)
+        for src_p, src_deg in positions.items():
+            if src_p in {target_p, "Moon"}:
+                continue
+            orb_hit = min(min_angle((src_deg + 180.0) % 360.0, target_deg), min_angle(src_deg, target_deg))
+            if orb_hit <= orb_limit and ({target_gana, get_planet_gana(src_p)} == {"DEVA", "ASUR"} or src_p in ASUR_PLANETS):
+                hits.append(f"{src_p}->{target_p}({round(orb_hit, 2)}°)")
+    return {"alert": len(hits) > 0, "reason": "WATCH_FULL_CROSS_ASPECT" if hits else "DUAL_ASPECT_WATCH", "hits": hits}
+
+
+def check_moon_mars_connection(positions: dict, retro: dict, orb_limit: float = 6.0) -> dict:
+    moon_deg, mars_deg = positions["Moon"] % 360.0, positions["Mars"] % 360.0
+    mars_retro = bool(retro.get("Mars", False))
+    best_hit = None
+    for offset, tag in [(0.0, "MARS-CONJ-MOON"), (90.0, "MARS-4-MOON"), (180.0, "MARS-7-MOON"), (210.0, "MARS-8-MOON")]:
+        orb = round(min_angle((mars_deg + offset) % 360.0, moon_deg), 2)
+        if orb <= orb_limit and (best_hit is None or orb < best_hit["orb_deg"]):
+            best_hit = {"connected": True, "tag": f"{tag}{'-RETRO' if mars_retro else ''}", "orb_deg": orb, "closeness_pct": _degree_closeness_pct(orb, orb_limit), "moon_deg": round(moon_deg, 2), "mars_deg": round(mars_deg, 2)}
+    if best_hit:
+        return best_hit
+    raw_orb = round(min_angle(mars_deg, moon_deg), 2)
+    return {"connected": False, "tag": "NO-MARS-CONN", "orb_deg": raw_orb, "closeness_pct": _degree_closeness_pct(raw_orb, orb_limit), "moon_deg": round(moon_deg, 2), "mars_deg": round(mars_deg, 2)}
+
+
+def evaluate_msl_chain_nature(chain: dict) -> dict:
+    msl, mshl, mh, msl_house = chain["msl"], chain["mshl"], chain["mh"], chain["msl_house"]
+    msl_retro = chain.get("msl_retro", False)
+    gana, friendship = get_planet_gana(msl), get_mutual_friendship_status(msl, mshl)
+    if msl == "Moon":
+        return {"msl": msl, "mshl": mshl, "gana": gana, "friendship": friendship, "chain_negative": True, "msl_result": "NEGATIVE", "reason": "MOON-IN-OWN-MSL-NEGATIVE"}
+    chain_negative, reasons = False, []
+    if friendship == "ENEMY":
+        chain_negative = True
+        reasons.append(f"NO-FRIENDSHIP({msl}-{mshl})")
+    if gana == "ASUR":
+        chain_negative = True
+        reasons.append(f"ASUR-MSL({msl})")
+    if msl_retro:
+        chain_negative = True
+        reasons.append(f"MSL-RETRO({msl})")
+    if msl_house == DEBILITATED_RASHI.get(msl) or mh == DEBILITATED_RASHI.get("Moon"):
+        chain_negative = True
+        reasons.append("DEBILITATED-CHAIN-LINK")
+    if not reasons:
+        reasons.append(f"FRIEND-CHAIN({msl}->{mshl})" if friendship == "FRIEND" else f"NEUTRAL-MSL({msl}->{mshl})")
+    return {"msl": msl, "mshl": mshl, "gana": gana, "friendship": friendship, "chain_negative": chain_negative, "msl_result": "NEGATIVE" if chain_negative else "POSITIVE", "reason": "+".join(reasons)}
+
+
+def get_full_sun_chain(positions, retro):
+    sun_deg = positions["Sun"]
+    sh = get_sign(sun_deg)
+    shl = SIGN_LORDS[sh]
+    ssl = get_nakshatra_lord_from_matrix(sun_deg, sh)
+    ssh = get_sign(positions[ssl])
+    sshl = SIGN_LORDS[ssh]
+    return {"ssl": ssl, "sh": sh, "sh_sign": SIGN_NAMES[sh], "shl": shl, "shl_rel": get_sun_friendship_tag(shl), "ssh": ssh, "ssh_sign": SIGN_NAMES[ssh], "sshl": sshl, "sshl_rel": get_sun_friendship_tag(sshl)}
+
+
+def get_full_moon_chain(positions, retro):
+    moon_deg = positions["Moon"]
+    mh = get_sign(moon_deg)
+    msl = get_nakshatra_lord_from_matrix(moon_deg, mh)
+    nak_name = NAKSHATRA_NAMES[min(int(moon_deg // (360.0 / 27.0)), 26)]
+    mhl, msl_house = SIGN_LORDS[mh], get_sign(positions[msl])
+    mshl = SIGN_LORDS[msl_house]
+    chain_data = {"moon_deg": round(moon_deg, 2), "moon_local_deg": round(moon_deg % 30.0, 2), "nakshatra": nak_name, "msl": msl, "msl_retro": retro.get(msl, False), "mh": mh, "mh_sign": SIGN_NAMES[mh], "mhl": mhl, "msl_house": msl_house, "mshl": mshl, "moon_in_own_msl": (msl == "Moon")}
+    eval_data = evaluate_msl_chain_nature(chain_data)
+    chain_data.update({"gana": eval_data["gana"], "friendship": eval_data["friendship"], "chain_negative": eval_data["chain_negative"], "msl_result": eval_data["msl_result"], "chain_rule_reason": eval_data["reason"]})
+    return chain_data
+
+
+def detect_intraday_moon_switches(dt_base: datetime, start_h: int, start_m: int, end_h: int, end_m: int) -> list:
+    switches, prev_mh, prev_nak, prev_msl = [], None, None, None
+    for mm in range(start_h * 60 + start_m, end_h * 60 + end_m + 1):
+        hh, mn = divmod(mm, 60)
+        moon_deg, _ = get_planet_pos_and_speed(get_julian_day(dt_base.replace(hour=hh, minute=mn, second=0, microsecond=0)), swe.MOON)
+        cur_mh = get_sign(moon_deg)
+        cur_msl = get_nakshatra_lord_from_matrix(moon_deg, cur_mh)
+        cur_nak = NAKSHATRA_NAMES[min(int(moon_deg // (360.0 / 27.0)), 26)]
+        if prev_mh is not None:
+            t_label = f"{(hh if hh <= 12 else hh - 12):02d}:{mn:02d} {'AM' if hh < 12 else 'PM'}"
+            if cur_mh != prev_mh:
+                switches.append({"time": t_label, "type": "MOON_HOUSE_SWITCH", "from": f"H{prev_mh}({SIGN_NAMES[prev_mh]})", "to": f"H{cur_mh}({SIGN_NAMES[cur_mh]})", "moon_deg": round(moon_deg % 30.0, 2)})
+            if cur_nak != prev_nak or cur_msl != prev_msl:
+                switches.append({"time": t_label, "type": "NAKSHATRA_MSL_SWITCH", "from": f"{prev_nak}[MSL:{prev_msl}]", "to": f"{cur_nak}[MSL:{cur_msl}]", "moon_deg": round(moon_deg % 30.0, 2)})
+        prev_mh, prev_nak, prev_msl = cur_mh, cur_nak, cur_msl
+    return switches
+
+
+def _classify_moon_single_aspect_bias(aspect_label: str, retro_flag: bool, asset: str = "NIFTY") -> str:
+    if aspect_label.startswith("SATURN") and is_saturn_negative_asset(asset):
+        return "PUT"
+    if aspect_label.startswith("JUPITER") and retro_flag:
+        return "PUT"
+    if aspect_label.endswith("-7"):
+        return "CALL"
+    if any(aspect_label.startswith(p) for p in ("JUPITER", "VENUS", "MOON", "MERCURY")) and not retro_flag:
+        return "CALL"
+    return "PUT"
+
+
+def evaluate_moon_chain_with_7th_aspect(chain: dict, asp_planet: str, asp_retro: bool, asset: str = "NIFTY") -> dict:
+    eval_data = evaluate_msl_chain_nature(chain)
+    apply_sat_neg = (asp_planet == "Saturn" and is_saturn_negative_asset(asset))
+    apply_jup_retro_neg = (asp_planet == "Jupiter" and asp_retro)
+    if apply_sat_neg or apply_jup_retro_neg or eval_data["chain_negative"]:
+        mood, score = "BEARISH_PRESSURE", -2
+    elif eval_data["friendship"] == "FRIEND" and eval_data["gana"] == "DEVA" and asp_planet in DEVA_PLANETS and not asp_retro:
+        mood, score = "BULLISH_EXPANSION", 2
+    else:
+        mood, score = "CAUTIOUS_MIXED", 0
+    return {"moon_mood": mood, "mood_score": score, "chain_summary": f"Chain[{chain['msl']}->{chain['mshl']}|H{chain['mh']}:{chain['mhl']}]+7th({asp_planet})|{eval_data['msl_result']}"}
+
+
+def get_moon_7th_aspects_only(positions, retro, orb_limit=6.0, asset: str = "NIFTY"):
+    moon_deg, hits = positions["Moon"], []
+    for p_name, p_deg in positions.items():
+        if p_name == "Moon":
+            continue
+        is_p_retro = bool(retro.get(p_name, False))
+        orb_7th = min_angle((p_deg + 180.0) % 360.0, moon_deg)
+        if orb_7th <= orb_limit:
+            is_neg = (p_name == "Saturn" and is_saturn_negative_asset(asset)) or (p_name == "Jupiter" and is_p_retro)
+            hits.append((orb_7th, -1 if is_neg else 1, f"{p_name.upper()}{'-RETRO' if is_p_retro else ''}-7", p_name))
+    return sorted(hits, key=lambda x: x[0])
+
+
+def get_moon_conjunctions(positions, retro, orb_limit=6.0):
+    moon_deg, conj_hits = positions["Moon"], []
+    for p_name, p_deg in positions.items():
+        if p_name == "Moon":
+            continue
+        orb_0 = min_angle(p_deg, moon_deg)
+        if orb_0 <= orb_limit:
+            conj_hits.append({"planet": p_name, "label": f"{p_name.upper()}{'-RETRO' if retro.get(p_name, False) else ''}-CONJ-0", "orb_deg": round(orb_0, 2), "closeness_pct": _degree_closeness_pct(orb_0, orb_limit)})
+    return sorted(conj_hits, key=lambda x: x["orb_deg"])
+
+
+def get_universal_moon_aspects(positions, retro, msl=None, orb_limit=6.0, include_mars_special=True, tag_msl=True, asset: str = "NIFTY"):
+    moon_deg, hits = positions["Moon"], []
+    for p_name, p_deg in positions.items():
+        if p_name == "Moon":
+            continue
+        is_p_retro = bool(retro.get(p_name, False))
+        retro_tag = "-RETRO" if is_p_retro else ""
+        match_tag = "-MSL-MATCH" if (tag_msl and msl and p_name == msl) else ""
+        sat_pol = -1 if (p_name == "Saturn" and is_saturn_negative_asset(asset)) else 1
+        jup_pol = -1 if (p_name == "Jupiter" and is_p_retro) else 1
+        orb_7th = min_angle((p_deg + 180.0) % 360.0, moon_deg)
+        if orb_7th <= orb_limit:
+            p7_pol = sat_pol if p_name == "Saturn" else (jup_pol if p_name == "Jupiter" else 1)
+            hits.append((orb_7th, p7_pol, f"{p_name.upper()}{retro_tag}-7{match_tag}", p_name))
+        if p_name == "Jupiter":
+            for angle_deg, asp_num in [(120.0, "5"), (240.0, "9")]:
+                j_orb = min_angle((p_deg + angle_deg) % 360.0, moon_deg)
+                if j_orb <= orb_limit:
+                    hits.append((j_orb, jup_pol, f"JUPITER{retro_tag}-{asp_num}{match_tag}", "Jupiter"))
+        if p_name == "Saturn":
+            for angle_deg, asp_num in [(60.0, "3"), (270.0, "10")]:
+                s_orb = min_angle((p_deg + angle_deg) % 360.0, moon_deg)
+                if s_orb <= orb_limit:
+                    hits.append((s_orb, sat_pol, f"SATURN{retro_tag}-{asp_num}{match_tag}", "Saturn"))
+        if include_mars_special and p_name == "Mars":
+            for angle_deg, asp_num in [(90.0, "4"), (210.0, "8")]:
+                m_orb = min_angle((p_deg + angle_deg) % 360.0, moon_deg)
+                if m_orb <= orb_limit:
+                    hits.append((m_orb, 1, f"MARS{retro_tag}-{asp_num}{match_tag}", "Mars"))
+    best_by_planet = {}
+    for h in hits:
+        if h[3] not in best_by_planet or h[0] < best_by_planet[h[3]][0]:
+            best_by_planet[h[3]] = h
+    return sorted(best_by_planet.values(), key=lambda x: x[0]), None
+
+
+def get_jupiter_chain_and_aspects(positions, retro, orb_limit=6.0):
+    jup_deg = positions["Jupiter"]
+    jup_sign = get_sign(jup_deg)
+    jup_sign_lord = SIGN_LORDS[jup_sign]
+    jsl = get_nakshatra_lord_from_matrix(jup_deg, jup_sign)
+    jsh = get_sign(positions[jsl])
+    jshl = SIGN_LORDS[jsh]
+    jup_retro = bool(retro.get("Jupiter", False))
+    jsl_retro = bool(retro.get(jsl, False))
+    rel_sign = get_mutual_friendship_status("Jupiter", jup_sign_lord)
+    rel_house = get_mutual_friendship_status(jsl, jshl)
+    chain_score = (2 if jup_sign in OWN_RASHI.get("Jupiter", []) else (-2 if jup_sign == DEBILITATED_RASHI.get("Jupiter") else 0)) - (2 if jup_retro else 0) - (1 if jsl == "Jupiter" else 0) + (1 if rel_sign == "FRIEND" else (-1 if rel_sign == "ENEMY" else 0)) + (1 if rel_house == "FRIEND" else (-1 if rel_house == "ENEMY" else 0)) - (1 if jsl_retro else 0)
+    chain_status = "COMPATIBLE" if chain_score >= 1 else ("CONFLICT" if chain_score <= -1 else "NEUTRAL")
+    jup_aspects, jup_conjunctions = [], []
+    for p_name, p_deg in positions.items():
+        if p_name == "Jupiter":
+            continue
+        p_retro_tag = "-RETRO" if retro.get(p_name, False) else ""
+        orb_conj = min_angle(p_deg, jup_deg)
+        if orb_conj <= orb_limit:
+            jup_conjunctions.append({"planet": p_name, "label": f"{p_name.upper()}{p_retro_tag}-JUP-CONJ", "orb_deg": round(orb_conj, 2)})
+        for ang in JUPITER_ASPECT_ANGLES:
+            orb_asp = min_angle((jup_deg + ang) % 360.0, p_deg)
+            if orb_asp <= orb_limit:
+                jup_aspects.append((orb_asp, f"JUP-{p_name.upper()}{p_retro_tag}@{int(ang)}°", p_name))
+    jup_aspects.sort(key=lambda x: x[0])
+    jup_conjunctions.sort(key=lambda x: x["orb_deg"])
+    return {"jup_deg": round(jup_deg, 2), "jup_local_deg": round(jup_deg % 30.0, 2), "jup_sign": jup_sign, "jup_sign_name": SIGN_NAMES[jup_sign], "jup_sign_lord": jup_sign_lord, "jsl": jsl, "jup_msl": jsl, "jsl_retro": jsl_retro, "jsh": jsh, "jshl": jshl, "jup_retro": jup_retro, "jup_chain_score": chain_score, "jup_chain_status": chain_status, "jup_aspects": jup_aspects, "jup_conjunctions": jup_conjunctions}
+
+
+def apply_banknifty_main_rule(positions: dict, retro: dict, orb_limit: float, base_pred: int, base_rule: str, base_cat: str) -> dict:
+    j_info = get_jupiter_chain_and_aspects(positions, retro, orb_limit=orb_limit)
+    merc_match = next((a for a in j_info["jup_aspects"] if a[2] == "Mercury"), None)
+    if merc_match is not None:
+        tag = "JUP_MERCURY_RETRO_ASP_NEG_PUT" if retro.get("Mercury", False) else "JUP_MERCURY_ASP_NEG_PUT"
+        return {"pred": -1, "rule": f"BANKNIFTY-{tag}({round(merc_match[0], 2)}°)|MSL={j_info['jup_msl']}", "cat": tag, "orb": round(merc_match[0], 2), "jup_msl": j_info["jup_msl"], "jup_chain_status": j_info["jup_chain_status"], "mercury_aspect_orb_deg": round(merc_match[0], 2)}
+    if j_info["jup_retro"] or j_info["jup_chain_status"] == "CONFLICT":
+        return {"pred": -1, "rule": f"BANKNIFTY-JUP_CAUTION_PUT|MSL={j_info['jup_msl']}", "cat": "JUP_CAUTION_PUT", "orb": j_info["jup_aspects"][0][0] if j_info["jup_aspects"] else None, "jup_msl": j_info["jup_msl"], "jup_chain_status": j_info["jup_chain_status"], "mercury_aspect_orb_deg": None}
+    return {"pred": base_pred, "rule": f"{base_rule}|MSL={j_info['jup_msl']}", "cat": base_cat, "orb": j_info["jup_aspects"][0][0] if j_info["jup_aspects"] else None, "jup_msl": j_info["jup_msl"], "jup_chain_status": j_info["jup_chain_status"], "mercury_aspect_orb_deg": None}
+
+
+def get_banknifty_runtime_meta(positions: dict, retro: dict, orb_limit: float = 6.0) -> dict:
+    j_info = get_jupiter_chain_and_aspects(positions, retro, orb_limit=orb_limit)
+    merc_match = next((a for a in j_info["jup_aspects"] if a[2] == "Mercury"), None)
+    return {"msl_anchor": "Jupiter", "jup_msl": j_info["jup_msl"], "jup_sign_lord": j_info["jup_sign_lord"], "jup_retro": j_info["jup_retro"], "jup_chain_status": j_info["jup_chain_status"], "jup_chain_score": j_info["jup_chain_score"], "mercury_aspect_orb_deg": round(merc_match[0], 2) if merc_match else None, "jup_aspect_count": len(j_info["jup_aspects"]), "jup_conj_count": len(j_info["jup_conjunctions"])}
+
+
+def evaluate_banknifty_jupiter_slot(dt_base, sunrise_ist, sunset_ist, day_lord, positions, retro, hora_lord, sh, sm, eh, em, phase_name=""):
+    j_info = get_jupiter_chain_and_aspects(positions, retro, orb_limit=6.0)
+    jup_deg, jsl, is_jup_retro = positions["Jupiter"], j_info["jsl"], bool(j_info["jup_retro"])
+    merc_hit = next((a for a in j_info["jup_aspects"] if a[2] == "Mercury"), None)
+    jsl_hora_hit, jsl_hit_time, _ = get_hora_exact_hit_time(dt_base, sunrise_ist, sunset_ist, day_lord, jsl, sh, sm, eh, em)
+    jup_hora_hit, jup_hit_time, _ = get_hora_exact_hit_time(dt_base, sunrise_ist, sunset_ist, day_lord, "Jupiter", sh, sm, eh, em)
+    total_mins = (eh * 60 + em) - (sh * 60 + sm)
+    pk_h, pk_m = divmod(sh * 60 + sm + int((jup_deg % 1.0) * total_mins), 60)
+    exact_pivot = jsl_hit_time if jsl_hora_hit else (jup_hit_time if jup_hora_hit else f"{(pk_h if pk_h <= 12 else pk_h - 12):02d}:{pk_m:02d} {'AM' if pk_h < 12 else 'PM'}")
+    is_neg_swing = bool(merc_hit or is_jup_retro or j_info["jup_chain_status"] == "CONFLICT")
+    flow_mode = "NEGATIVE / CAUTION SWING" if is_neg_swing else ("STRONG EXPANSION FLOW" if j_info["jup_sign_lord"] in DEVA_PLANETS else "BALANCED RANGE FLOW")
+    has_slot_hora_trigger = bool(jsl_hora_hit or jup_hora_hit or hora_lord in {"Jupiter", jsl})
+    if has_slot_hora_trigger:
+        tag_prefix = "Active Window" if (jup_hora_hit or hora_lord == "Jupiter") else "Window Shift"
+        sig_text = f"{tag_prefix} • {flow_mode} • Move Shift {exact_pivot}"
+        status_txt = f"{tag_prefix.upper()} • {flow_mode}"
+        if is_neg_swing:
+            return ("kill", sig_text, f"{status_txt} • CAUTION FLOW")
+        return ("ruler", sig_text, status_txt)
+    if is_neg_swing and j_info["jup_conjunctions"]:
+        return ("orange", f"Conjunction Watch • {flow_mode} • Move Shift {exact_pivot}", "CONJUNCTION WINDOW • CAUTION")
+    return ("std", f"Consolidation & Liquidity Absorption • {flow_mode} • Baseline Cycle", "STANDARD SESSION CYCLE")
+
+
+def evaluate_caution_override(asset: str, positions, retro, orb_limit: float = 6.0):
+    asset_up = (asset or "").upper()
+    if asset_up not in {"NIFTY", "BANKNIFTY"}:
+        return None
+    if asset_up == "BANKNIFTY":
+        j_info = get_jupiter_chain_and_aspects(positions, retro, orb_limit=orb_limit)
+        aspect_count = len(j_info["jup_aspects"])
+        non_rk_conjs = [c for c in j_info["jup_conjunctions"] if c["planet"] not in {"Rahu", "Ketu"}]
+        if aspect_count >= 3:
+            meta = get_nifty_color_meta("kill")
+            return {"color": meta["color"], "color_hex": meta["hex"], "color_label": meta["label"], "tier": "kill", "advice": meta["advice"], "reason": "HIGH CONFLUENCE RISK", "action_bias": "Trade Carefully or Avoid • HIGH CONFLUENCE RISK", "priority_tag": "Trade Carefully or Avoid • HIGH CAUTION"}
+        if aspect_count == 2:
+            meta = get_nifty_color_meta("dual")
+            return {"color": meta["color"], "color_hex": meta["hex"], "color_label": meta["label"], "tier": "dual", "advice": meta["advice"], "reason": "DOUBLE_ASPECT_LOCK", "action_bias": "Double Window Lock • High Swing", "priority_tag": meta["label"]}
+        if non_rk_conjs:
+            meta = get_nifty_color_meta("orange")
+            return {"color": meta["color"], "color_hex": meta["hex"], "color_label": meta["label"], "tier": "orange", "advice": meta["advice"], "reason": "CONJUNCTION OVERLAP", "action_bias": "Conjunction Window • CONJUNCTION OVERLAP", "priority_tag": "CONJUNCTION OVERLAP • ORANGE"}
+        return None
+    chain = get_full_moon_chain(positions, retro)
+    moon_aspects_raw, _ = get_universal_moon_aspects(positions, retro, msl=chain["msl"], orb_limit=orb_limit, include_mars_special=True, tag_msl=True, asset="NIFTY")
+    moon_aspects = filter_msl_radius_aspects(moon_aspects_raw, chain["msl"])
+    conjs = get_moon_conjunctions(positions, retro, orb_limit=orb_limit)
+    non_rk_conjs = [c for c in conjs if c["planet"] not in {"Rahu", "Ketu"}]
+    cross = has_aspected_planet_cross_impact(positions, retro, moon_aspects_raw, orb_limit=orb_limit)
+    if len(moon_aspects_raw) >= 2 and cross["alert"]:
+        meta = get_nifty_color_meta("kill")
+        return {"color": meta["color"], "color_hex": meta["hex"], "color_label": meta["label"], "tier": "kill", "advice": meta["advice"], "reason": cross["reason"], "action_bias": "WATCH FULL • Deva/Asur Aspect Cross-Impact", "priority_tag": meta["label"]}
+    if has_radius_negative_double_aspect(moon_aspects, retro, asset="NIFTY"):
+        meta = get_nifty_color_meta("kill")
+        return {"color": meta["color"], "color_hex": meta["hex"], "color_label": meta["label"], "tier": "kill", "advice": meta["advice"], "reason": "SUN_MERCURY_RADIUS_NEGATIVE", "action_bias": "Negative Double Aspect (In Radius) • Avoid / Caution", "priority_tag": meta["label"]}
+    if non_rk_conjs:
+        meta = get_nifty_color_meta("orange")
+        min_orb = min(c["orb_deg"] for c in non_rk_conjs)
+        return {"color": meta["color"], "color_hex": meta["hex"], "color_label": meta["label"], "tier": "orange", "advice": meta["advice"], "reason": f"CONJUNCTION_OVERLAP({min_orb}°)", "action_bias": "Conjunction Window • Watch Pivot", "priority_tag": meta["label"]}
+    if len(moon_aspects) >= 2:
+        meta = get_nifty_color_meta("dual")
+        return {"color": meta["color"], "color_hex": meta["hex"], "color_label": meta["label"], "tier": "dual", "advice": meta["advice"], "reason": "DOUBLE_ASPECT_LOCK", "action_bias": "Double Window Lock • High Swing", "priority_tag": meta["label"]}
+    return None
+
+
+def get_ujjain_hora_window_at(slot_dt: datetime, sunrise_ist: datetime, sunset_ist: datetime, day_lord: str) -> dict:
+    start_idx = HORA_SEQUENCE.index(day_lord)
+    if sunrise_ist <= slot_dt < sunset_ist:
+        hora_len = timedelta(seconds=(sunset_ist - sunrise_ist).total_seconds() / 12.0)
+        hora_num = min(11, int((slot_dt - sunrise_ist) // hora_len))
+        h_start = sunrise_ist + hora_num * hora_len
+        lord = HORA_SEQUENCE[(start_idx + hora_num) % 7]
+    else:
+        hora_len = timedelta(seconds=3600.0)
+        h_start = slot_dt.replace(minute=0, second=0, microsecond=0)
+        lord = HORA_SEQUENCE[(start_idx + slot_dt.hour) % 7]
+    return {"lord": lord, "start_dt": h_start, "end_dt": h_start + hora_len, "start_str": h_start.strftime("%I:%M %p"), "end_str": (h_start + hora_len).strftime("%I:%M %p"), "label": f"{lord} Hora [{h_start.strftime('%I:%M %p')} - {(h_start + hora_len).strftime('%I:%M %p')} IST]"}
+
+
+def get_astronomical_hora(slot_dt, sunrise_ist, sunset_ist, day_lord):
+    return get_ujjain_hora_window_at(slot_dt, sunrise_ist, sunset_ist, day_lord)["lord"]
+
+
+def get_hora_exact_hit_time(dt_base, sunrise_ist, sunset_ist, day_lord, target_planet, sh, sm, eh, em):
+    active_mins = [mm for mm in range(sh * 60 + sm, eh * 60 + em) if get_astronomical_hora(dt_base.replace(hour=mm // 60, minute=mm % 60), sunrise_ist, sunset_ist, day_lord) == target_planet]
+    if not active_mins:
+        return False, None, 0
+    hh, mn = divmod(active_mins[0], 60)
+    return True, f"{(hh if hh <= 12 else hh - 12):02d}:{mn:02d} {'AM' if hh < 12 else 'PM'}", len(active_mins)
+
+
+def build_day_hora_schedule(dt_base: datetime, sunrise_ist: datetime, sunset_ist: datetime, day_lord: str, is_admin: bool = False) -> list:
+    start_idx = HORA_SEQUENCE.index(day_lord)
+    day_len = timedelta(seconds=(sunset_ist - sunrise_ist).total_seconds() / 12.0)
+    return [{"hora_no": i + 1, "period": "DAY", "start_ist": (sunrise_ist + i * day_len).strftime("%I:%M %p"), "end_ist": (sunrise_ist + (i + 1) * day_len).strftime("%I:%M %p"), "cycle_code": HORA_SEQUENCE[(start_idx + i) % 7] if is_admin else f"HORA_{i + 1}"} for i in range(12)]
+
+
+def get_day_single_aspect_magic_planet(dt_base: datetime, is_mcx: bool, is_crypto: bool, orb_limit: float = 6.0):
+    open_h, open_m = (5, 30) if is_crypto else ((9, 0) if is_mcx else (9, 15))
+    positions, retro = get_all_positions(get_julian_day(dt_base.replace(hour=open_h, minute=open_m, second=0, microsecond=0)))
+    aspects_7th = get_moon_7th_aspects_only(positions, retro, orb_limit=orb_limit)
+    return aspects_7th[0][3] if len(aspects_7th) == 1 else None
+
+
+def evaluate_opening_logic(positions, retro, hora_lord, asset="NIFTY", orb_limit=6.0, strict_msl_degree_lock=True):
+    asset_up = asset.upper()
+    if asset_up not in ACTIVE_SNIPER_ASSETS:
+        return (0, f"ASSET-EXCLUDED({asset_up})", "ASSET_EXCLUDED", None)
+    if asset_up in {"GOLD", "BTC"}:
+        sun_chain = get_full_sun_chain(positions, retro)
+        ssl, shl, sshl = sun_chain["ssl"], sun_chain["shl"], sun_chain["sshl"]
+        all_aspects, _ = get_universal_moon_aspects(positions, retro, msl=None, orb_limit=orb_limit, include_mars_special=True, tag_msl=False, asset=asset_up)
+        matched = [a for a in all_aspects if a[3] in {ssl, shl, sshl}]
+        if not matched:
+            return (0, f"NO-TRADE-{asset_up}-NO-SUN-CHAIN-ASPECT", "NO_TRADE", None)
+        return (1, f"{asset_up}-SUN-CHAIN|{matched[0][2]}({round(matched[0][0], 2)}°)", f"{asset_up}_SUN_CHAIN", round(matched[0][0], 2))
+    if asset_up == "CRUDE":
+        mars_conn = check_moon_mars_connection(positions, retro, orb_limit=orb_limit)
+        if not mars_conn["connected"]:
+            return (1, f"CRUDE-QUIET-NO-ACTIVE-LINK(orb={mars_conn['orb_deg']}°)", "CRUDE_IDLE", mars_conn["orb_deg"])
+        anchor_lord = SIGN_LORDS[get_sign(positions["Mars"])]
+        if get_mutual_friendship_status("Mars", anchor_lord) == "ENEMY" or get_planet_gana(anchor_lord) == "ASUR":
+            return (-1, "CRUDE-MOVE-PRESSURE", "CRUDE_MOVE_NEG", mars_conn["orb_deg"])
+        return (1, "CRUDE-MOVE-ACTIVE", "CRUDE_MOVE_ACTIVE", mars_conn["orb_deg"])
+    if asset_up == "SILVER":
+        anchor_lord = SIGN_LORDS[get_sign(positions["Moon"])]
+        if get_mutual_friendship_status("Moon", anchor_lord) == "ENEMY" or get_planet_gana(anchor_lord) == "ASUR":
+            return (-1, "SILVER-ANCHOR-NEGATIVE", "SILVER_ANCHOR_NEG", None)
+        return (1, "SILVER-ANCHOR-POSITIVE", "SILVER_ANCHOR_POS", None)
+    chain = get_full_moon_chain(positions, retro)
+    chain_eval = evaluate_msl_chain_nature(chain)
+    base_pred = -1 if chain_eval["chain_negative"] else 1
+    if asset_up == BANKNIFTY_ASSET:
+        bnf = apply_banknifty_main_rule(positions, retro, orb_limit, base_pred, "MSL-CHAIN", "MSL_CHAIN")
+        return (bnf["pred"], bnf["rule"], bnf["cat"], bnf["orb"])
+    return (base_pred, f"MSL-CHAIN-{chain_eval['reason']}", chain_eval["msl_result"], None)
+
+
+def evaluate_slot_kinetics(dt_base, sunrise_ist, sunset_ist, day_lord, positions, retro, hora_lord, asset, sh, sm, eh, em, phase_name="", single_aspect_magic_planet=None):
+    asset_up = asset.upper()
+    chain = get_full_moon_chain(positions, retro)
+    msl = chain["msl"]
+    chain_eval = evaluate_msl_chain_nature(chain)
+    moon_deg = positions["Moon"]
+    aspects_raw, _ = get_universal_moon_aspects(positions, retro, msl=msl, orb_limit=6.0, include_mars_special=True, asset=asset_up)
+    aspects = filter_msl_radius_aspects(aspects_raw, msl)
+    msl_has_aspect = any(a[3] == msl for a in aspects)
+    has_saturn_aspect = any(a[3] == "Saturn" for a in aspects) and is_saturn_negative_asset(asset_up)
+    has_retro_jupiter_negative = _is_retro_jupiter_negative(retro) and any(a[3] == "Jupiter" for a in aspects)
+    msl_hora_hit, hora_hit_time, _ = get_hora_exact_hit_time(dt_base, sunrise_ist, sunset_ist, day_lord, msl, sh, sm, eh, em)
+    mars_hora_hit, mars_hit_time, _ = get_hora_exact_hit_time(dt_base, sunrise_ist, sunset_ist, day_lord, "Mars", sh, sm, eh, em)
+    mars_conn = check_moon_mars_connection(positions, retro, orb_limit=6.0)
+    magic_hora_hit, magic_hit_time = (get_hora_exact_hit_time(dt_base, sunrise_ist, sunset_ist, day_lord, single_aspect_magic_planet, sh, sm, eh, em)[:2]) if single_aspect_magic_planet else (False, None)
+    total_mins = (eh * 60 + em) - (sh * 60 + sm)
+    pk_h, pk_m = divmod(sh * 60 + sm + int((moon_deg % 1.0) * total_mins), 60)
+    exact_pivot = mars_hit_time if (asset_up == "CRUDE" and mars_hora_hit) else (hora_hit_time if msl_hora_hit else (magic_hit_time if magic_hora_hit else f"{(pk_h if pk_h <= 12 else pk_h - 12):02d}:{pk_m:02d} {'AM' if pk_h < 12 else 'PM'}"))
+    is_expansion = any(_is_deva_expansion_match(a[3], retro, chain) for a in aspects) and (not has_saturn_aspect) and (not has_retro_jupiter_negative) and (not chain_eval["chain_negative"]) and (hora_lord in DEVA_PLANETS)
+    flow_mode = "STRONG EXPANSION FLOW" if is_expansion else ("PRESSURE / DEFENSIVE FLOW" if chain_eval["chain_negative"] else "BALANCED RANGE FLOW")
+    if asset_up == "CRUDE":
+        if mars_conn["connected"] or mars_hora_hit or hora_lord == "Mars":
+            return ("ruler", f"Active Trigger Window • POSITIVE EXPANSION FLOW • Move Shift {exact_pivot}", f"PRIMARY WINDOW • ACTIVE MOVE • {flow_mode}")
+        return ("std", f"Quiet / Consolidation • Waiting for Trigger Link • Move Shift {exact_pivot}", "STANDARD SESSION CYCLE")
+    has_conj_here = len(get_moon_conjunctions(positions, retro, orb_limit=6.0)) > 0
+    if asset_up in MSL_HIGHLIGHT_ASSETS and ((msl_hora_hit and msl_has_aspect) or has_conj_here or msl_hora_hit or (single_aspect_magic_planet and (magic_hora_hit or hora_lord == single_aspect_magic_planet))):
+        return ("ruler", f"Magic Hrs • {flow_mode} • Move Shift {exact_pivot}", f"Magic Hrs • {flow_mode}")
+    return ("std", f"Consolidation & Liquidity Absorption • {flow_mode} • Baseline Cycle", "STANDARD SESSION CYCLE")
+
+
+def _classify_session_day_label(is_pure_single_aspect: bool, has_magic_confluence: bool) -> dict:
+    if is_pure_single_aspect:
+        return {"day_type": "ASTROMAP_UKY_DAY", "grade": "GRADE A+", "label": "ASTROMAP / UKY DAY", "headline": "ASTROMAP / UKY DAY • HIGH-CONVICTION SESSION"}
+    if has_magic_confluence:
+        return {"day_type": "MAGIC_CONFLUENCE_DAY", "grade": "GRADE A", "label": "MAGIC CONFLUENCE DAY", "headline": "MAGIC CONFLUENCE DAY • CONFLUENCE SESSION"}
+    return {"day_type": "STANDARD_DAY", "grade": "GRADE B", "label": "STANDARD SESSION", "headline": None}
+
+
+def _build_today_market_behaviour_summary(asset: str, op_pred: int, op_rule: str, active_count: int, is_pure_single_aspect: bool = False, has_magic_confluence: bool = False) -> dict:
+    day_meta = _classify_session_day_label(is_pure_single_aspect, has_magic_confluence)
+    if day_meta["headline"]:
+        headline, note = day_meta["headline"], f"{asset} • {day_meta['grade']} ({day_meta['label']}); focus on highlighted Magic Hrs & pivots."
+    elif op_pred == 1:
+        headline, note = "CONSTRUCTIVE EXPANSION & TREND FLOW", f"{asset} • Positive session alignment; watch active timing windows for directional continuation."
+    elif op_pred == -1 or "NEGATIVE" in op_rule or "ENEMY" in op_rule or ("SATURN" in op_rule and is_saturn_negative_asset(asset)):
+        headline, note = "HIGH SWING / TWO-WAY VOLATILITY", f"{asset} • Selective pressure & sharp swings expected; wait for exact window confirmation."
+    else:
+        headline, note = "SELECTIVE RANGE & PIVOT-DRIVEN SESSION", f"{asset} • Balanced intraday structure; focus on key session shifts rather than chasing early noise."
+    if active_count == 0 and not day_meta["headline"]:
+        note += " (Baseline cycle day — prioritize capital preservation & key pivot levels)."
+    return {"title": "TODAY'S MARKET BEHAVIOUR SUMMARY", "headline": headline, "sub_note": note, "grade": day_meta["grade"], "day_label": day_meta["label"], "active_window_count": active_count}
+
+
+@app.get("/")
+def root_home():
+    return {"status": "online", "engine": "Astro MAPs AI Sovereign v7.9.4", "session_phase": SESSION_PHASE_NAME, "session_flow": SESSION_FLOW_ORDER}
+
+
+@app.get("/api/health")
+def health_check():
+    return {"status": "awake", "engine": "Sovereign v7.9.4", "session_phase": SESSION_PHASE_NAME}
+
+
+@app.post("/api/audit/degree-match")
+def run_degree_match_audit(req: DegreeMatchAuditRequest):
+    hh, mm = [int(x) for x in req.time_ist.split(":")]
+    dt_ist = IST.localize(datetime.strptime(req.date, "%Y-%m-%d")).replace(hour=hh, minute=mm, second=0, microsecond=0)
+    jd = get_julian_day(dt_ist)
+    p_name = req.planet.capitalize() if (req.planet.capitalize() in PLANET_IDS or req.planet.capitalize() == "Ketu") else "Moon"
+    pos, retro = get_all_positions(jd)
+    aligned_abs_deg = pos[p_name]
+    sign_no = get_sign(aligned_abs_deg)
+    aligned_local_deg = round(aligned_abs_deg % 30.0, 6)
+    res = {"date": req.date, "time_ist": req.time_ist, "planet": p_name, "sign_no": sign_no, "sign_name": SIGN_NAMES[sign_no], "aligned_deg_in_sign": aligned_local_deg, "aligned_deg_formatted": format_deg_in_sign(aligned_abs_deg), "is_retro": bool(retro.get(p_name, False))}
+    if req.astro_sage_deg_in_sign is not None:
+        res["remaining_diff_after_alignment_deg"] = round(req.astro_sage_deg_in_sign - aligned_local_deg, 4)
+    return res
+
+
+@app.post("/api/global-matrix")
+def run_global_matrix(req: PredictRequest):
+    asset = req.asset.upper() if req.asset.upper() in {"GOLD", "BTC"} else "GOLD"
+    try:
+        dt_base = IST.localize(datetime.strptime(req.date, "%Y-%m-%d"))
+    except Exception:
+        dt_base = datetime.now(IST)
+    day_lord = DAY_LORDS[(dt_base.weekday() + 1) % 7]
+    sunrise_ist, sunset_ist = get_ujjain_sunrise_sunset_ist(dt_base)
+    global_slots = (
+        [(0, 0, 5, 30, "Asian Overnight Liquidity Base"), (5, 30, 9, 0, "IST Morning & Asian Open Shift"), (9, 0, 13, 30, "Mid-Day Consolidation & Range Build"), (13, 30, 18, 30, "European Session Expansion Window"), (18, 30, 21, 30, "US Pre-Open & Volatility Window"), (21, 30, 23, 59, "US Prime Session & Closing Pivot")]
+        if asset == "BTC" else
+        [(9, 0, 11, 30, "Asian & MCX Morning Flow"), (11, 30, 14, 0, "Pre-European Liquidity Base"), (14, 0, 17, 0, "European Open & Afternoon Shift"), (17, 0, 19, 0, "US Pre-Market Transition Zone"), (19, 0, 21, 30, "Primary US Window & Liquidity Flow"), (21, 30, 23, 30, "US Prime Power Slot & Settlement")]
+    )
+    windows = []
+    for sh, sm, eh, em, phase_name in global_slots:
+        slot_dt = dt_base.replace(hour=sh, minute=sm)
+        pos_s, ret_s = get_all_positions(get_julian_day(slot_dt))
+        h_lord = get_astronomical_hora(slot_dt, sunrise_ist, sunset_ist, day_lord)
+        tier, action, p_tag = evaluate_slot_kinetics(dt_base, sunrise_ist, sunset_ist, day_lord, pos_s, ret_s, h_lord, asset, sh, sm, eh, em, phase_name=phase_name)
+        windows.append({"time_window": f"{(sh if sh <= 12 else sh - 12):02d}:{sm:02d} {'AM' if sh < 12 else 'PM'} – {(eh if eh <= 12 else eh - 12):02d}:{em:02d} {'AM' if eh < 12 else 'PM'}", "phase": phase_name, "action_bias": sanitize_public_text(action, req.is_admin), "tier": tier, "priority_tag": sanitize_public_text(p_tag, req.is_admin)})
+    return {"date": req.date, "asset": asset, "conviction_tier": "SELECTIVE WINDOW", "session_windows": windows}
+
+
+@app.post("/api/predict")
+def run_predict(req: PredictRequest):
+    asset = req.asset.upper()
+    is_mcx, is_crypto = asset in ["SILVER", "CRUDE", "GOLD"], asset == "BTC"
+    try:
+        dt_base = IST.localize(datetime.strptime(req.date, "%Y-%m-%d"))
+    except Exception:
+        dt_base = datetime.now(IST)
+    cal_status = get_exchange_calendar_status(dt_base.strftime("%Y-%m-%d"), asset)
+    day_lord = DAY_LORDS[(dt_base.weekday() + 1) % 7]
+    sunrise_ist, sunset_ist = get_ujjain_sunrise_sunset_ist(dt_base)
+    day_hora_schedule = build_day_hora_schedule(dt_base, sunrise_ist, sunset_ist, day_lord, is_admin=req.is_admin)
+    magic_planet = get_day_single_aspect_magic_planet(dt_base, is_mcx=is_mcx, is_crypto=is_crypto, orb_limit=6.0) if asset in MSL_HIGHLIGHT_ASSETS else None
+    open_h_chk, open_m_chk = (5, 30) if is_crypto else ((9, 0) if is_mcx else (9, 15))
+    pos_open_chk, ret_open_chk = get_all_positions(get_julian_day(dt_base.replace(hour=open_h_chk, minute=open_m_chk, second=0, microsecond=0)))
+    has_open_conj = len(get_moon_conjunctions(pos_open_chk, ret_open_chk, orb_limit=6.0)) > 0
+    is_pure_single_aspect = bool(magic_planet and not has_open_conj)
+    has_magic_confluence = bool(magic_planet and has_open_conj)
+    day_meta = _classify_session_day_label(is_pure_single_aspect, has_magic_confluence)
+    base_hours = (
+        [(9, 0, 11, 0, "MCX Opening Session & Asian Flow"), (11, 0, 13, 0, "Pre-European Mid-Session Base"), (13, 0, 15, 30, "European Open & Afternoon Shift"), (15, 30, 17, 30, "US Pre-Open & Transition Zone"), (17, 30, 20, 30, "Primary MCX Window (US Opening)"), (20, 30, 23, 30, "Master MCX Power Slot & Closing Bell")]
+        if is_mcx else
+        [(9, 15, 10, 15, "Opening Session & Absorption"), (10, 15, 11, 15, "Initial Range Expansion"), (11, 15, 12, 15, "Mid-Day Liquidity Base"), (12, 15, 13, 15, "Mid-Session Transition & Trap Zone"), (13, 15, 14, 15, "Afternoon Volatility & Pivot Window"), (14, 15, 15, 30, "Master Power Slot & Closing Bell")]
+    )
+    intraday_switches = detect_intraday_moon_switches(dt_base, 9, 0, 23, 30) if is_mcx else detect_intraday_moon_switches(dt_base, 9, 30, 15, 30)
+    slots, active_summary_lines, pre_audit_lines, slot_records, degree_match_windows, radius_status_windows = [], [], [], [], [], []
+    for idx, (sh, sm, eh, em, phase_name) in enumerate(base_hours):
+        slot_dt = dt_base.replace(hour=sh, minute=sm)
+        pos_s, ret_s = get_all_positions(get_julian_day(slot_dt))
+        hora_info = get_ujjain_hora_window_at(slot_dt, sunrise_ist, sunset_ist, day_lord)
+        h_lord = hora_info["lord"]
+        tier, action, p_tag = (
+            evaluate_banknifty_jupiter_slot(dt_base, sunrise_ist, sunset_ist, day_lord, pos_s, ret_s, h_lord, sh, sm, eh, em, phase_name)
+            if asset == BANKNIFTY_ASSET else
+            evaluate_slot_kinetics(dt_base, sunrise_ist, sunset_ist, day_lord, pos_s, ret_s, h_lord, asset, sh, sm, eh, em, phase_name, magic_planet)
+        )
+        ov = evaluate_caution_override(asset, pos_s, ret_s, orb_limit=6.0)
+        if ov:
+            tier, action, p_tag = ov["tier"], ov["action_bias"], ov["priority_tag"]
+        ch_s = get_full_moon_chain(pos_s, ret_s)
+        asp_s_raw, _ = get_universal_moon_aspects(pos_s, ret_s, msl=ch_s["msl"], orb_limit=6.0, include_mars_special=True, tag_msl=False, asset=asset)
+        asp_s = filter_msl_radius_aspects(asp_s_raw, ch_s["msl"])
+        if asset == "NIFTY" and not ov:
+            cross = has_aspected_planet_cross_impact(pos_s, ret_s, asp_s_raw, orb_limit=6.0)
+            if len(asp_s_raw) >= 2 and cross["alert"]:
+                tier, p_tag, action = "kill", "WATCH FULL • CROSS-ASPECT ALERT", "WATCH FULL • Deva/Asur Aspect Cross-Impact"
+            elif has_radius_negative_double_aspect(asp_s, ret_s, asset="NIFTY"):
+                tier, p_tag, action = "kill", NIFTY_COLOUR_MAP["kill"]["label"], "Negative Double Aspect (In Radius) • Avoid / Caution"
+        closest_asp = asp_s[0] if asp_s else (asp_s_raw[0] if asp_s_raw else None)
+        closest_orb = round(closest_asp[0], 2) if closest_asp else None
+        closest_planet = closest_asp[3] if closest_asp else None
+        band_info = evaluate_radius_band(closest_planet, closest_orb, ret_s, asset=asset) if closest_planet is not None else {"band": "NO_ASPECT", "polarity": 0, "in_radius": False}
+        t_str = f"{(sh if sh <= 12 else sh - 12):02d}:{sm:02d} {'AM' if sh < 12 else 'PM'} – {(eh if eh <= 12 else eh - 12):02d}:{em:02d} {'AM' if eh < 12 else 'PM'}"
+        if band_info["band"] == "TIGHT_POSITIVE":
+            degree_match_windows.append({"time_window": t_str, "orb_deg": closest_orb, "match_type": "TIGHT_POSITIVE"})
+        radius_status_windows.append({"time_window": t_str, "band": band_info["band"], "polarity": band_info["polarity"], "in_radius": band_info["in_radius"], "orb_deg": closest_orb})
+        slot_records.append({"idx": idx, "t_str": t_str, "phase_name": phase_name, "pos_s": pos_s, "ret_s": ret_s, "ch_s": ch_s, "tier": tier, "action": action, "p_tag": p_tag, "closest_orb": closest_orb, "band": band_info["band"]})
+    for rec in slot_records:
+        if rec["tier"] in ["dual", "kill", "ruler", "red", "orange"]:
+            active_summary_lines.append(f"• {rec['t_str']} ({sanitize_public_text(rec['p_tag'], req.is_admin)})")
+        if req.is_admin:
+            pre_audit_lines.append(f"• {rec['t_str']} → [Moon: {format_deg_in_sign(rec['pos_s']['Moon'])} | MSL: {rec['ch_s']['msl']}]")
+        slot_obj = {"time_window": rec["t_str"], "phase": rec["phase_name"], "action_bias": sanitize_public_text(rec["action"], req.is_admin), "tier": rec["tier"], "priority_tag": sanitize_public_text(rec["p_tag"], req.is_admin), "closest_orb_deg": rec["closest_orb"], "radius_band": rec["band"]}
+        if asset == BANKNIFTY_ASSET:
+            slot_obj["banknifty_meta"] = get_banknifty_runtime_meta(rec["pos_s"], rec["ret_s"], orb_limit=6.0)
+        if asset == "NIFTY":
+            meta = get_nifty_color_meta(rec["tier"])
+            slot_obj.update({"color": meta["color"], "color_hex": meta["hex"], "color_label": meta["label"], "advice": meta["advice"]})
+        elif rec["tier"] in {"red", "kill"}:
+            slot_obj.update({"color": "red", "advice": "Trade Carefully or Avoid"})
+        elif rec["tier"] == "orange":
+            slot_obj.update({"color": "orange", "advice": "Conjunction Window • Watch Pivot"})
+        slots.append(slot_obj)
+    dt_open = dt_base.replace(hour=open_h_chk, minute=open_m_chk)
+    op_pos, op_ret = get_all_positions(get_julian_day(dt_open))
+    op_pred, op_rule, _, op_orb = evaluate_opening_logic(op_pos, op_ret, get_astronomical_hora(dt_open, sunrise_ist, sunset_ist, day_lord), asset=asset)
+    op_chain = get_full_moon_chain(op_pos, op_ret)
+    bnf_meta = get_banknifty_runtime_meta(op_pos, op_ret, orb_limit=6.0) if asset == BANKNIFTY_ASSET else None
+    regime_label = "POSITIVE EXPANSION" if op_pred == 1 else "DEFENSIVE / SELECTIVE INTRADAY"
+    holiday_header = f"🛑 MARKET CLOSED: {cal_status['holiday_reason']} | Next Trading Session: {cal_status['next_trading_day']}\n" if not cal_status["is_trading_day"] else ""
+    social_post = f"⚡ ASTRO MAPs AI — PRE-MARKET TIMING BRIEF ({req.date})\n{holiday_header}📊 Asset: {asset or 'NIFTY'}\n🧭 Opening Regime: {regime_label}"
+    admin_debug = None
+    if req.is_admin:
+        admin_debug = {"msl": op_chain["msl"], "moon_deg": op_chain["moon_local_deg"], "nakshatra": op_chain["nakshatra"], "mh": op_chain["mh"], "single_aspect_magic_planet": magic_planet, "rule": op_rule, "orb": op_orb, "moon_in_own_msl": op_chain["moon_in_own_msl"], "msl_result": op_chain["msl_result"], "intraday_switches": intraday_switches, "audit_lines": pre_audit_lines}
+        if bnf_meta:
+            admin_debug.update(bnf_meta)
+    return {"date": req.date, "asset": asset, "is_trading_day": cal_status["is_trading_day"], "holiday_reason": cal_status["holiday_reason"], "next_trading_day": cal_status["next_trading_day"], "calendar_unverified": cal_status["calendar_unverified"], "session_phase": SESSION_PHASE_NAME, "session_flow": SESSION_FLOW_ORDER, "session_grade": day_meta["grade"], "session_day_label": day_meta["label"], "market_behaviour_summary": _build_today_market_behaviour_summary(asset, op_pred, op_rule, len(active_summary_lines), is_pure_single_aspect, has_magic_confluence), "day_hora_schedule": day_hora_schedule, "degree_match_windows": degree_match_windows, "radius_status_windows": radius_status_windows, "h2h_slots": slots, "nifty_colour_legend": NIFTY_COLOUR_MAP if asset == "NIFTY" else None, "intraday_moon_switches": intraday_switches if req.is_admin else [], "social_premarket_post": social_post, "admin_debug": admin_debug}
+
+
+@app.post("/api/bulk-audit")
+def run_bulk_audit(req: BulkAuditRequest):
+    asset = req.asset.upper()
+    ticker = YF_TICKERS.get(asset, "^NSEI")
+    is_mcx, is_crypto = asset in ["SILVER", "CRUDE", "GOLD"], asset == "BTC"
+    df = yf.download(ticker, start=(datetime.strptime(req.start_date, "%Y-%m-%d") - timedelta(days=5)).strftime("%Y-%m-%d"), end=(datetime.strptime(req.end_date, "%Y-%m-%d") + timedelta(days=2)).strftime("%Y-%m-%d"), progress=False)
+    if df.empty:
+        return {"error": f"No online price data fetched for {asset}"}
+    if hasattr(df.columns, "levels"):
+        df.columns = [c[0] for c in df.columns]
+    total_days, skipped_days, cat_stats, rule_stats, aspect_day_log, prev_close = 0, 0, {}, {}, [], None
+    for idx, row in df.iterrows():
+        ds = idx.strftime("%Y-%m-%d")
+        op, cl, hi = float(row["Open"]), float(row["Close"]), float(row["High"])
+        if prev_close is None or ds < req.start_date or ds > req.end_date or not get_exchange_calendar_status(ds, asset)["is_trading_day"]:
+            prev_close = cl
+            continue
+        total_days += 1
+        dt_base = IST.localize(datetime.strptime(ds, "%Y-%m-%d"))
+        sr, ss = get_ujjain_sunrise_sunset_ist(dt_base)
+        oh, om = (5, 30) if is_crypto else ((9, 0) if is_mcx else (9, 15))
+        dt_open = dt_base.replace(hour=oh, minute=om)
+        pos, ret = get_all_positions(get_julian_day(dt_open))
+        pred, rule, cat, orb = evaluate_opening_logic(pos, ret, get_astronomical_hora(dt_open, sr, ss, DAY_LORDS[(dt_base.weekday() + 1) % 7]), asset=asset, orb_limit=req.aspect_orb_deg, strict_msl_degree_lock=req.strict_msl_degree_lock)
+        if pred == 0:
+            skipped_days += 1
+            prev_close = cl
+            continue
+        is_hit = (pred == ((1 if cl >= op else -1) if (is_crypto or asset == "GOLD") else (1 if (op - prev_close) >= 0 else -1)))
+        st = cat_stats.setdefault(cat, {"total": 0, "hits": 0, "net_pts_sum": 0.0, "max_up_sum": 0.0})
+        st["total"] += 1
+        st["hits"] += int(is_hit)
+        st["net_pts_sum"] += round(cl - op, 2)
+        st["max_up_sum"] += round(hi - op, 2)
+        rk = rule.split("|")[0] if asset in ["GOLD", "BTC"] else rule
+        rst = rule_stats.setdefault(rk, {"total": 0, "hits": 0, "net_pts_sum": 0.0})
+        rst["total"] += 1
+        rst["hits"] += int(is_hit)
+        rst["net_pts_sum"] += round(cl - op, 2)
+        aspect_day_log.append({"date": ds, "category": cat, "aspect": rule, "tightest_orb_deg": orb, "net_points": round(cl - op, 2), "result": "HIT" if is_hit else "MISS"})
+        prev_close = cl
+    return {"audit_period": f"{req.start_date} to {req.end_date}", "asset": asset, "total_calendar_trading_days": total_days, "no_trade_skipped_days": skipped_days, "category_summary": cat_stats, "rule_wise_breakdown": rule_stats, "aspect_day_by_day_log": aspect_day_log}
+
+
+@app.post("/api/single-aspect-moon-audit")
+def run_single_aspect_moon_audit(req: SingleAspectMoonAuditRequest):
+    asset = req.asset.upper()
+    ticker = YF_TICKERS.get(asset, "^NSEI")
+    is_mcx, is_crypto, is_admin = asset in ["SILVER", "CRUDE", "GOLD"], asset == "BTC", bool(req.is_admin)
+    df = yf.download(ticker, start=(datetime.strptime(req.start_date, "%Y-%m-%d") - timedelta(days=5)).strftime("%Y-%m-%d"), end=(datetime.strptime(req.end_date, "%Y-%m-%d") + timedelta(days=2)).strftime("%Y-%m-%d"), progress=False)
+    if df.empty:
+        return {"error": f"No online price data fetched for {asset}"}
+    if hasattr(df.columns, "levels"):
+        df.columns = [c[0] for c in df.columns]
+    month_wise, audited_dates, skipped_dual_7th_days, prev_close = {}, [], 0, None
+    for idx, row in df.iterrows():
+        ds = idx.strftime("%Y-%m-%d")
+        op, cl = float(row["Open"]), float(row["Close"])
+        if prev_close is None or ds < req.start_date or ds > req.end_date:
+            prev_close = cl
+            continue
+        oh, om = (5, 30) if is_crypto else ((9, 0) if is_mcx else (9, 15))
+        pos, ret = get_all_positions(get_julian_day(IST.localize(datetime.strptime(ds, "%Y-%m-%d")).replace(hour=oh, minute=om)))
+        chain = get_full_moon_chain(pos, ret)
+        asps = get_moon_7th_aspects_only(pos, ret, orb_limit=req.orb_limit, asset=asset)
+        if len(asps) != 1:
+            skipped_dual_7th_days += int(len(asps) > 1)
+            prev_close = cl
+            continue
+        orb_deg, _, lbl, pl = asps[0]
+        sig = _classify_moon_single_aspect_bias(lbl, ret.get(pl, False), asset=asset)
+        mood_info = evaluate_moon_chain_with_7th_aspect(chain, pl, ret.get(pl, False), asset=asset)
+        net_pts = round(cl - op, 2)
+        is_hit = (sig == ("CALL" if net_pts >= 0 else "PUT"))
+        mw = month_wise.setdefault(ds[:7], {"month": ds[:7], "total_signals": 0, "call_signals": 0, "put_signals": 0, "hits": 0, "misses": 0})
+        mw["total_signals"] += 1
+        mw["call_signals" if sig == "CALL" else "put_signals"] += 1
+        mw["hits" if is_hit else "misses"] += 1
+        entry = {"date": ds, "month": ds[:7], "signal": sig, "moon_mood": mood_info["moon_mood"], "net_points": net_pts, "result": "HIT" if is_hit else "MISS"}
+        if is_admin:
+            entry["admin_aspect_detail"] = f"{lbl} (orb={round(orb_deg, 2)}°)"
+        audited_dates.append(entry)
+        prev_close = cl
+    future_dates = []
+    cur_dt, end_fut_dt = datetime.strptime(req.end_date, "%Y-%m-%d") + timedelta(days=1), datetime.strptime(req.future_end_date, "%Y-%m-%d")
+    while cur_dt <= end_fut_dt:
+        ds = cur_dt.strftime("%Y-%m-%d")
+        if get_exchange_calendar_status(ds, asset)["is_trading_day"]:
+            oh, om = (5, 30) if is_crypto else ((9, 0) if is_mcx else (9, 15))
+            pos, ret = get_all_positions(get_julian_day(IST.localize(cur_dt).replace(hour=oh, minute=om)))
+            chain = get_full_moon_chain(pos, ret)
+            asps = get_moon_7th_aspects_only(pos, ret, orb_limit=req.orb_limit, asset=asset)
+            if len(asps) == 1:
+                orb_deg, _, lbl, pl = asps[0]
+                sig = _classify_moon_single_aspect_bias(lbl, ret.get(pl, False), asset=asset)
+                mood_info = evaluate_moon_chain_with_7th_aspect(chain, pl, ret.get(pl, False), asset=asset)
+                fut = {"date": ds, "month": ds[:7], "signal": sig, "moon_mood": mood_info["moon_mood"]}
+                if is_admin:
+                    fut["admin_aspect_detail"] = f"{lbl} (orb={round(orb_deg, 2)}°)"
+                future_dates.append(fut)
+        cur_dt += timedelta(days=1)
+    total_hits = sum(1 for r in audited_dates if r["result"] == "HIT")
+    return {"asset": asset, "audit_range": f"{req.start_date} to {req.end_date}", "skipped_dual_7th_days": skipped_dual_7th_days, "total_single_aspect_days": len(audited_dates), "total_hits": total_hits, "accuracy_pct": round((total_hits / max(1, len(audited_dates))) * 100, 2), "month_wise_summary": list(month_wise.values()), "audited_dates": audited_dates, "advance_future_dates": future_dates}
+
+
+@app.post("/api/planet-wise-7th-aspect-report")
+def run_planet_wise_7th_aspect_report(req: PlanetWise7thReportRequest):
+    asset = req.asset.upper()
+    ticker = YF_TICKERS.get(asset, "^NSEI")
+    is_mcx, is_crypto = asset in ["SILVER", "CRUDE", "GOLD"], asset == "BTC"
+    df = yf.download(ticker, start=(datetime.strptime(req.start_date, "%Y-%m-%d") - timedelta(days=5)).strftime("%Y-%m-%d"), end=(datetime.strptime(req.end_date, "%Y-%m-%d") + timedelta(days=2)).strftime("%Y-%m-%d"), progress=False)
+    if df.empty:
+        return {"error": f"No online price data fetched for {asset}"}
+    if hasattr(df.columns, "levels"):
+        df.columns = [c[0] for c in df.columns]
+    planet_stats, combo_stats, mood_stats, day_logs, prev_close = {}, {}, {}, [], None
+    for idx, row in df.iterrows():
+        ds = idx.strftime("%Y-%m-%d")
+        op, cl, hi, lo = float(row["Open"]), float(row["Close"]), float(row["High"]), float(row["Low"])
+        if prev_close is None or ds < req.start_date or ds > req.end_date:
+            prev_close = cl
+            continue
+        oh, om = (5, 30) if is_crypto else ((9, 0) if is_mcx else (9, 15))
+        pos, ret = get_all_positions(get_julian_day(IST.localize(datetime.strptime(ds, "%Y-%m-%d")).replace(hour=oh, minute=om)))
+        chain = get_full_moon_chain(pos, ret)
+        msl = chain["msl"]
+        asps = get_moon_7th_aspects_only(pos, ret, orb_limit=req.orb_limit, asset=asset)
+        if len(asps) != 1:
+            prev_close = cl
+            continue
+        orb_deg, _, lbl, pl = asps[0]
+        sig = _classify_moon_single_aspect_bias(lbl, ret.get(pl, False), asset=asset)
+        mood_info = evaluate_moon_chain_with_7th_aspect(chain, pl, ret.get(pl, False), asset=asset)
+        net_pts, day_range = round(cl - op, 2), round(hi - lo, 2)
+        is_hit, is_big = (sig == ("CALL" if net_pts >= 0 else "PUT")), (day_range >= req.one_side_range_threshold)
+        st = planet_stats.setdefault(pl, {"planet": pl, "total_days": 0, "hits": 0, "misses": 0, "net_pts_sum": 0.0, "range_sum": 0.0})
+        st["total_days"] += 1
+        st["hits" if is_hit else "misses"] += 1
+        st["net_pts_sum"] += net_pts
+        st["range_sum"] += day_range
+        combo_label = f"MSL({msl})+{lbl}"
+        cst = combo_stats.setdefault(combo_label, {"combo": combo_label, "total_days": 0, "hits": 0, "misses": 0})
+        cst["total_days"] += 1
+        cst["hits" if is_hit else "misses"] += 1
+        mst = mood_stats.setdefault(mood_info["moon_mood"], {"moon_mood": mood_info["moon_mood"], "total_days": 0, "hits": 0, "misses": 0})
+        mst["total_days"] += 1
+        mst["hits" if is_hit else "misses"] += 1
+        day_logs.append({"date": ds, "planet": pl, "aspect": lbl, "orb_deg": round(orb_deg, 2), "net_points": net_pts, "day_range": day_range, "one_side_move": is_big, "result": "HIT" if is_hit else "MISS"})
+        prev_close = cl
+    summary = [{"planet": k, "total_days": v["total_days"], "hits": v["hits"], "misses": v["misses"], "hit_rate_pct": round((v["hits"] / max(1, v["total_days"])) * 100, 2)} for k, v in sorted(planet_stats.items())]
+    return {"asset": asset, "audit_range": f"{req.start_date} to {req.end_date}", "moon_mood_summary": list(mood_stats.values()), "planet_wise_summary": summary, "msl_combo_summary": list(combo_stats.values()), "day_wise_log": day_logs}

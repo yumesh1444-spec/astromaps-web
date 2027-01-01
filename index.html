@@ -344,15 +344,8 @@
       font-size: 0.7rem;
       font-weight: 600;
     }
-    .candle-scroll {
-      overflow-x: auto;
-    }
-    .candle-svg {
-      width: 100%;
-      min-width: 680px;
-      height: auto;
-      display: block;
-    }
+    .candle-scroll { overflow-x: auto; }
+    .candle-svg { width: 100%; min-width: 680px; height: auto; display: block; }
 
     /* Highlighted Table Tiers */
     .row-ruler-lock { background: linear-gradient(90deg, rgba(250, 204, 21, 0.18) 0%, rgba(0, 242, 254, 0.06) 100%); border-left: 4px solid #facc15; border-bottom: 1px solid rgba(250, 204, 21, 0.35); }
@@ -471,13 +464,8 @@
       font-size: 0.78rem;
       font-weight: 700;
     }
-    .contact-strip a {
-      color: #e2e8f0;
-      text-decoration: none;
-    }
-    .contact-strip a:hover {
-      color: #00f2fe;
-    }
+    .contact-strip a { color: #e2e8f0; text-decoration: none; }
+    .contact-strip a:hover { color: #00f2fe; }
     .stats-cluster { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
     .visitor-box {
       background: rgba(2, 12, 27, 0.75);
@@ -536,6 +524,7 @@
         <a href="index.html" class="nav-link active">Home Tool</a>
         <a href="vision.html" class="nav-link">Vision</a>
         <a href="global.html" class="nav-link">Global Gold &amp; BTC</a>
+        <a href="diamond.html" class="nav-link">Diamond Chart</a>
         <a href="about.html" class="nav-link">Methodology</a>
         <a href="proof.html" class="nav-link">Live Audits</a>
         <a href="guide.html" class="nav-link">App Guide</a>
@@ -551,13 +540,8 @@
         <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; color: #10b981; font-weight: 800;">● LIVE TIMING APP</div>
       </div>
       <div style="display: flex; gap: 6px; align-items: center;">
+        <a href="diamond.html" style="background: #00f2fe; color: #020c1b; text-decoration: none; font-size: 0.72rem; font-weight: 800; padding: 7px 10px; border-radius: 8px;">💎 Diamond</a>
         <a href="global.html" style="background: #f59e0b; color: #020c1b; text-decoration: none; font-size: 0.72rem; font-weight: 800; padding: 7px 10px; border-radius: 8px;">🌐 Gold/BTC</a>
-        <a href="https://t.me/AstroMapsai2026" target="_blank" rel="noopener noreferrer" title="Telegram Channel" aria-label="Telegram Channel" class="social-icon-btn tg" style="width: 32px; height: 32px; border-radius: 9px;">
-          <svg viewBox="0 0 24 24" style="width: 16px; height: 16px;"><path d="M21.5 3.6c-.3-.2-.7-.3-1.1-.1L2.6 10.4c-.5.2-.8.6-.8 1.1 0 .5.3.9.8 1.1l4.4 1.6 1.7 5.3c.2.5.6.8 1.1.8.3 0 .6-.1.9-.3l2.6-2.2 4.5 3.3c.2.2.5.3.8.3.5 0 1-.4 1.1-.9L22.2 4.8c.1-.5-.2-1-.7-1.2zM9.6 14.3l8.8-7.4-7.1 8.8-.3 3.1-1.4-4.5z"/></svg>
-        </a>
-        <a href="https://whatsapp.com/channel/0029VbB6PpEIt5rzRiYchs3s" target="_blank" rel="noopener noreferrer" title="WhatsApp Channel" aria-label="WhatsApp Channel" class="social-icon-btn wa" style="width: 32px; height: 32px; border-radius: 9px;">
-          <svg viewBox="0 0 24 24" style="width: 16px; height: 16px;"><path d="M12 2a9.9 9.9 0 0 0-8.6 14.8L2 22l5.4-1.4A9.9 9.9 0 1 0 12 2zm5.7 14.1c-.2.7-1.4 1.3-2 1.4-.5.1-1.2.1-1.9-.1-.4-.1-1-.3-1.8-.7-3.1-1.3-5.1-4.5-5.3-4.7-.2-.2-1.3-1.7-1.3-3.2 0-1.5.8-2.3 1.1-2.6.3-.3.6-.4.8-.4h.6c.2 0 .5-.1.7.5.3.7.9 2.2 1 2.4.1.2.1.4 0 .6-.1.2-.2.4-.3.5-.2.2-.3.4-.5.6-.2.2-.3.4-.1.7.2.3.9 1.5 1.9 2.4 1.3 1.2 2.4 1.5 2.7 1.7.3.1.5.1.7-.1.2-.2.8-.9 1-1.2.2-.3.4-.2.7-.1.3.1 1.9.9 2.2 1.1.3.2.5.3.6.4.1.2.1.9-.1 1.5z"/></svg>
-        </a>
       </div>
     </div>
 
@@ -622,7 +606,6 @@
         <span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; background: #64748b; border-radius: 2px;"></span> STANDARD SESSION CYCLE</span>
       </div>
 
-      <!-- SLOT CANDLE VIEW (LIVE FROM GENERATED SLOTS) -->
       <div id="slot-candle-view" class="candle-view-box">
         <div class="candle-view-top">
           <span>🕯️ INTRADAY SLOT CANDLE VIEW <span id="candle-view-meta" class="candle-view-sub">• Syncing slots...</span></span>
@@ -649,7 +632,6 @@
         </table>
       </div>
 
-      <!-- ADMIN ONLY: 1-CLICK ALL-SOCIAL PRE-MARKET BROADCAST BOX -->
       <div id="admin-social-box" class="admin-social-box">
         <div class="admin-social-header">
           <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; font-weight: 800; color: #fde047;">
@@ -663,6 +645,7 @@
       <div class="trust-strip">
         <div>🛡️ <b>100% SAFE WEB-APP:</b> No Risky APK Download • No Login / OTP • Zero Phone Permissions Required</div>
         <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center;">
+          <a href="diamond.html" style="color: #00f2fe; font-weight: 800; text-decoration: none;">💎 Diamond Chart &rarr;</a>
           <a href="https://www.linkedin.com/in/umesh-y-710274a2" target="_blank" rel="noopener noreferrer" style="color: #7dd3fc; font-weight: 800; text-decoration: none;">🔗 Follow on LinkedIn &rarr;</a>
           <a href="proof.html" style="color: #00f2fe; font-weight: 800; text-decoration: none;">📊 View Live Audits &rarr;</a>
           <a href="guide.html" style="color: #fde047; font-weight: 800; text-decoration: none;">📲 App Guide &rarr;</a>
@@ -775,32 +758,16 @@
         return "std";
       }
 
-      if (rawTier === "red" || rawTier === "kill" || rawColor === "red") {
-        return "red";
-      }
-      if (rawTier === "orange" || rawColor === "orange") {
-        return "orange";
-      }
-      if (rawTier === "dual" || rawColor === "pink") {
-        return "dual";
-      }
-      if (rawTier === "ruler" || rawColor === "gold" || rawColor === "yellow") {
-        return "ruler";
-      }
+      if (rawTier === "red" || rawTier === "kill" || rawColor === "red") return "red";
+      if (rawTier === "orange" || rawColor === "orange") return "orange";
+      if (rawTier === "dual" || rawColor === "pink") return "dual";
+      if (rawTier === "ruler" || rawColor === "gold" || rawColor === "yellow") return "ruler";
 
       var combined = upperTag + " " + upperAction;
-      if (combined.indexOf("TRADE CAREFULLY OR AVOID") !== -1 || combined.indexOf("HIGH CAUTION") !== -1 || combined.indexOf("RED ALERT") !== -1) {
-        return "red";
-      }
-      if (combined.indexOf("CONJUNCTION OVERLAP") !== -1 || combined.indexOf("CONJUNCTION WINDOW") !== -1) {
-        return "orange";
-      }
-      if (combined.indexOf("DOUBLE WINDOW") !== -1) {
-        return "dual";
-      }
-      if ((CURRENT_ASSET === "NIFTY" || CURRENT_ASSET === "BANKNIFTY") && (combined.indexOf("MAGIC HRS") !== -1 || combined.indexOf("MAGIC WINDOW") !== -1 || combined.indexOf("100% RULE MATCH") !== -1)) {
-        return "ruler";
-      }
+      if (combined.indexOf("TRADE CAREFULLY OR AVOID") !== -1 || combined.indexOf("HIGH CAUTION") !== -1 || combined.indexOf("RED ALERT") !== -1) return "red";
+      if (combined.indexOf("CONJUNCTION OVERLAP") !== -1 || combined.indexOf("CONJUNCTION WINDOW") !== -1) return "orange";
+      if (combined.indexOf("DOUBLE WINDOW") !== -1) return "dual";
+      if ((CURRENT_ASSET === "NIFTY" || CURRENT_ASSET === "BANKNIFTY") && (combined.indexOf("MAGIC HRS") !== -1 || combined.indexOf("MAGIC WINDOW") !== -1 || combined.indexOf("100% RULE MATCH") !== -1)) return "ruler";
       return "std";
     }
 
@@ -858,33 +825,13 @@
         var wickBotOffset = 8;
 
         if (tier === "red" || tier === "kill") {
-          strokeColor = "#ef4444";
-          fillColor = "rgba(220, 38, 38, 0.34)";
-          labelColor = "#fca5a5";
-          bodyH = 68;
-          wickTopOffset = 22;
-          wickBotOffset = 12;
+          strokeColor = "#ef4444"; fillColor = "rgba(220, 38, 38, 0.34)"; labelColor = "#fca5a5"; bodyH = 68; wickTopOffset = 22; wickBotOffset = 12;
         } else if (tier === "orange") {
-          strokeColor = "#f97316";
-          fillColor = "rgba(249, 115, 22, 0.30)";
-          labelColor = "#fdba74";
-          bodyH = 60;
-          wickTopOffset = 20;
-          wickBotOffset = 11;
+          strokeColor = "#f97316"; fillColor = "rgba(249, 115, 22, 0.30)"; labelColor = "#fdba74"; bodyH = 60; wickTopOffset = 20; wickBotOffset = 11;
         } else if (tier === "ruler") {
-          strokeColor = "#facc15";
-          fillColor = "rgba(250, 204, 21, 0.28)";
-          labelColor = "#facc15";
-          bodyH = 56;
-          wickTopOffset = 18;
-          wickBotOffset = 10;
+          strokeColor = "#facc15"; fillColor = "rgba(250, 204, 21, 0.28)"; labelColor = "#facc15"; bodyH = 56; wickTopOffset = 18; wickBotOffset = 10;
         } else if (tier === "dual") {
-          strokeColor = "#fb7185";
-          fillColor = "rgba(244, 63, 94, 0.28)";
-          labelColor = "#fda4af";
-          bodyH = 62;
-          wickTopOffset = 20;
-          wickBotOffset = 12;
+          strokeColor = "#fb7185"; fillColor = "rgba(244, 63, 94, 0.28)"; labelColor = "#fda4af"; bodyH = 62; wickTopOffset = 20; wickBotOffset = 12;
         }
 
         if (slot.color_hex && typeof slot.color_hex === "string" && /^#[0-9a-f]{6}$/i.test(slot.color_hex) && tier !== "std") {
@@ -900,44 +847,26 @@
         var g = document.createElementNS(ns, "g");
 
         var wick = document.createElementNS(ns, "line");
-        wick.setAttribute("x1", cx);
-        wick.setAttribute("y1", wickTopY);
-        wick.setAttribute("x2", cx);
-        wick.setAttribute("y2", baseY);
-        wick.setAttribute("stroke", strokeColor);
-        wick.setAttribute("stroke-width", "2");
+        wick.setAttribute("x1", cx); wick.setAttribute("y1", wickTopY); wick.setAttribute("x2", cx); wick.setAttribute("y2", baseY);
+        wick.setAttribute("stroke", strokeColor); wick.setAttribute("stroke-width", "2");
         g.appendChild(wick);
 
         var rect = document.createElementNS(ns, "rect");
-        rect.setAttribute("x", cx - candleW / 2);
-        rect.setAttribute("y", topY);
-        rect.setAttribute("width", candleW);
-        rect.setAttribute("height", bodyH);
-        rect.setAttribute("rx", "5");
-        rect.setAttribute("fill", fillColor);
-        rect.setAttribute("stroke", strokeColor);
-        rect.setAttribute("stroke-width", "2");
+        rect.setAttribute("x", cx - candleW / 2); rect.setAttribute("y", topY); rect.setAttribute("width", candleW); rect.setAttribute("height", bodyH);
+        rect.setAttribute("rx", "5"); rect.setAttribute("fill", fillColor); rect.setAttribute("stroke", strokeColor); rect.setAttribute("stroke-width", "2");
         g.appendChild(rect);
 
         if (moveShift) {
           var tickY = topY + bodyH * 0.45;
           var tickLine = document.createElementNS(ns, "line");
-          tickLine.setAttribute("x1", cx - candleW / 2 - 4);
-          tickLine.setAttribute("y1", tickY);
-          tickLine.setAttribute("x2", cx + candleW / 2 + 4);
-          tickLine.setAttribute("y2", tickY);
-          tickLine.setAttribute("stroke", "#fde047");
-          tickLine.setAttribute("stroke-width", "2");
+          tickLine.setAttribute("x1", cx - candleW / 2 - 4); tickLine.setAttribute("y1", tickY); tickLine.setAttribute("x2", cx + candleW / 2 + 4); tickLine.setAttribute("y2", tickY);
+          tickLine.setAttribute("stroke", "#fde047"); tickLine.setAttribute("stroke-width", "2");
           g.appendChild(tickLine);
 
           var shiftTxt = document.createElementNS(ns, "text");
-          shiftTxt.setAttribute("x", cx);
-          shiftTxt.setAttribute("y", Math.max(14, wickTopY - 6));
-          shiftTxt.setAttribute("fill", "#fde047");
-          shiftTxt.setAttribute("font-size", "10");
-          shiftTxt.setAttribute("font-weight", "800");
-          shiftTxt.setAttribute("font-family", "JetBrains Mono, monospace");
-          shiftTxt.setAttribute("text-anchor", "middle");
+          shiftTxt.setAttribute("x", cx); shiftTxt.setAttribute("y", Math.max(14, wickTopY - 6));
+          shiftTxt.setAttribute("fill", "#fde047"); shiftTxt.setAttribute("font-size", "10"); shiftTxt.setAttribute("font-weight", "800");
+          shiftTxt.setAttribute("font-family", "JetBrains Mono, monospace"); shiftTxt.setAttribute("text-anchor", "middle");
           shiftTxt.textContent = moveShift;
           g.appendChild(shiftTxt);
         }
@@ -945,25 +874,15 @@
         var rawWin = slot.time_window || "";
         var shortStart = (rawWin.split(/–|-/)[0] || rawWin).replace(/\s*(AM|PM)/i, "").trim();
         var tLbl = document.createElementNS(ns, "text");
-        tLbl.setAttribute("x", cx);
-        tLbl.setAttribute("y", baseY + 18);
-        tLbl.setAttribute("fill", labelColor);
-        tLbl.setAttribute("font-size", "11");
-        tLbl.setAttribute("font-weight", "800");
-        tLbl.setAttribute("font-family", "JetBrains Mono, monospace");
-        tLbl.setAttribute("text-anchor", "middle");
+        tLbl.setAttribute("x", cx); tLbl.setAttribute("y", baseY + 18); tLbl.setAttribute("fill", labelColor);
+        tLbl.setAttribute("font-size", "11"); tLbl.setAttribute("font-weight", "800"); tLbl.setAttribute("font-family", "JetBrains Mono, monospace"); tLbl.setAttribute("text-anchor", "middle");
         tLbl.textContent = shortStart || ("S" + (idx + 1));
         g.appendChild(tLbl);
 
         var kindTxt = (tier === "red" || tier === "kill") ? "RED-ALERT" : (tier === "orange" ? "YUTI/ORG" : (tier === "ruler" ? "PRIMARY" : (tier === "dual" ? "DOUBLE" : "STD")));
         var kLbl = document.createElementNS(ns, "text");
-        kLbl.setAttribute("x", cx);
-        kLbl.setAttribute("y", baseY + 32);
-        kLbl.setAttribute("fill", labelColor);
-        kLbl.setAttribute("font-size", "9.5");
-        kLbl.setAttribute("font-weight", "700");
-        kLbl.setAttribute("font-family", "JetBrains Mono, monospace");
-        kLbl.setAttribute("text-anchor", "middle");
+        kLbl.setAttribute("x", cx); kLbl.setAttribute("y", baseY + 32); kLbl.setAttribute("fill", labelColor);
+        kLbl.setAttribute("font-size", "9.5"); kLbl.setAttribute("font-weight", "700"); kLbl.setAttribute("font-family", "JetBrains Mono, monospace"); kLbl.setAttribute("text-anchor", "middle");
         kLbl.textContent = kindTxt;
         g.appendChild(kLbl);
 
@@ -1081,7 +1000,10 @@
           var data = await res.json();
 
           var noticeBox = document.getElementById("session-notice-box");
-          if (data.trade_status && data.trade_status !== "TRADE_DAY") {
+          if (data.is_trading_day === false) {
+            noticeBox.style.display = "inline-block";
+            noticeBox.innerText = "🛑 " + (data.holiday_reason || "MARKET CLOSED") + (data.next_trading_day ? " • Next: " + data.next_trading_day : "");
+          } else if (data.trade_status && data.trade_status !== "TRADE_DAY") {
             noticeBox.style.display = "inline-block";
             noticeBox.innerText = "🛑 " + data.trade_status + (data.holiday_name ? " — " + data.holiday_name : "");
           }
@@ -1097,9 +1019,7 @@
             var cleanPhase = sanitizePublicText(slot.phase || "");
             var cleanAction = sanitizePublicText(slot.action_bias || "");
             var tier = resolveSlotTier(slot, cleanTag, cleanAction);
-            var rowClass = "row-standard";
-            var badgeClass = "badge-standard";
-            var timeColor = "#94a3b8";
+            var rowClass = "row-standard", badgeClass = "badge-standard", timeColor = "#94a3b8";
             if (tier === "red" || tier === "kill") { rowClass = "row-red-caution"; badgeClass = "badge-red-caution"; timeColor = "#fca5a5"; }
             else if (tier === "orange") { rowClass = "row-orange-overlap"; badgeClass = "badge-orange"; timeColor = "#fdba74"; }
             else if (tier === "dual") { rowClass = "row-dual-lock"; badgeClass = "badge-dual"; timeColor = "#fda4af"; }
@@ -1127,10 +1047,7 @@
             spanBadge.textContent = cleanTag;
             tdStatus.appendChild(spanBadge);
 
-            tr.appendChild(tdTime);
-            tr.appendChild(tdPhase);
-            tr.appendChild(tdAction);
-            tr.appendChild(tdStatus);
+            tr.appendChild(tdTime); tr.appendChild(tdPhase); tr.appendChild(tdAction); tr.appendChild(tdStatus);
             tbody.appendChild(tr);
           });
 

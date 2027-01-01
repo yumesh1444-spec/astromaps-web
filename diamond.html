@@ -757,4 +757,44 @@
         drawBirthDiamondSVG(data.houses || []);
 
         const al = data.alignment || {};
-        const focusHtml = (al.focus_windows || []).map
+        const focusHtml = (al.focus_windows || []).map(function(w) {
+          const c = TIER_COLORS[(w.tier || "std").toLowerCase()] || "#64748b";
+          return '<li style="margin:6px 0; color:' + c + '; font-family:\'JetBrains Mono\',monospace; font-size:0.8rem;"><b>' + w.time_window + '</b> — ' + w.phase + '</li>';
+        }).join("") || '<li>No major active trigger windows today.</li>';
+
+        document.getElementById("birth-alignment-body").innerHTML =
+          '<div class="alignment-card" style="margin-top:0;">' +
+            '<div style="font-family:\'JetBrains Mono\',monospace; font-size:0.72rem; color:#00f2fe; font-weight:800;">' + (data.asset || CURRENT_ASSET) + ' • ' + (data.market_date || mktDate) + '</div>' +
+            '<div style="font-size:1.1rem; font-weight:900; color:#ffffff; margin:6px 0;">' + (al.rhythm_profile || "-") + '</div>' +
+            '<div style="display:inline-block; background:rgba(250,204,21,0.16); border:1px solid #facc15; color:#fde047; padding:4px 10px; border-radius:6px; font-family:\'JetBrains Mono\',monospace; font-size:0.74rem; font-weight:800;">SESSION FIT: ' + (al.session_fit || "-") + '</div>' +
+          '</div>' +
+          '<div style="margin-top:14px; font-family:\'JetBrains Mono\',monospace; font-size:0.76rem; color:#00f2fe; font-weight:800;">FOCUS WINDOWS FOR THIS PROFILE</div>' +
+          '<ul style="padding-left:18px; margin:8px 0 0 0;">' + focusHtml + '</ul>';
+      } catch (e) {
+        document.getElementById("birth-alignment-body").innerHTML = '<div style="color:#fda4af;">Server waking up or /api/birth-chart-match not deployed yet. Please redeploy app.py and try again.</div>';
+      }
+      btn.innerText = "🧭 GENERATE MATCH";
+    }
+
+    async function loadVisitorCounter() {
+      const countEl = document.getElementById("visitor-count");
+      try {
+        const res = await fetch(COUNTER_GET_URL);
+        if (!res.ok) throw new Error("Counter error");
+        const data = await res.json();
+        countEl.innerText = (COUNTER_BASE + (data.count || 0)).toLocaleString("en-IN");
+      } catch (e) { countEl.innerText = "166+"; }
+    }
+
+    window.addEventListener("DOMContentLoaded", function() {
+      const today = getTodayIST();
+      document.getElementById("mkt-date").value = today;
+      document.getElementById("match-date").value = today;
+      drawMarketDiamondSVG(CURRENT_ASSET, today, FALLBACK_SLOTS, null);
+      fetch(PING_URL).catch(function() {});
+      loadMarketDiamond();
+      loadVisitorCounter();
+    });
+  </script>
+</body>
+</html>

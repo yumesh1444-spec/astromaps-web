@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AstroMaps AI chart — Daily Market &amp; Birth Chart Alignment</title>
-  <meta name="description" content="Astro MAPs AI by Principal Architect Umesh Kumar Yadav — Daily Market Diamond Chart & Birth Chart Cycle Alignment." />
+  <meta name="description" content="Astro MAPs AI by Principal Architect Umesh Kumar Yadav — Daily Market Lagna Diamond Chart & Birth Chart Cycle Alignment." />
   <meta name="author" content="Umesh Kumar Yadav" />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&family=JetBrains+Mono:wght@400;700;800&display=swap" rel="stylesheet">
   <link rel="manifest" href="/manifest.json" />
@@ -404,9 +404,9 @@
 
     <div class="hero-mini">
       <div>
-        <div class="pill-badge">● SOVEREIGN ENGINE • DAILY DIAMOND &amp; PERSONAL RHYTHM</div>
-        <h1 style="margin: 8px 0 4px 0; font-size: 1.7rem; font-weight: 900;">AstroMaps AI chart — Daily Market &amp; Birth Chart Match</h1>
-        <div style="font-size: 0.88rem; color: #cbd5e1;">Compare today’s intraday timing windows with a 12-house North Indian Diamond Birth Chart.</div>
+        <div class="pill-badge">● SOVEREIGN ENGINE • 09:15 AM LAGNA DIAMOND &amp; PERSONAL RHYTHM</div>
+        <h1 style="margin: 8px 0 4px 0; font-size: 1.7rem; font-weight: 900;">AstroMaps AI chart — Morning Lagna &amp; Birth Chart Match</h1>
+        <div style="font-size: 0.88rem; color: #cbd5e1;">North Indian 12-house morning Lagna chart (09:15 AM IST) paired with intraday slots &amp; personal birth chart match.</div>
       </div>
       <div class="social-links">
         <a href="https://whatsapp.com/channel/0029VbB6PpEIt5rzRiYchs3s" target="_blank" class="social-btn wa">📢 WhatsApp Channel</a>
@@ -418,7 +418,7 @@
 
     <section class="terminal-box">
       <div class="mode-tabs">
-        <button id="tab-market-btn" class="mode-tab active" onclick="switchMode('market')">💎 Today's Market Diamond</button>
+        <button id="tab-market-btn" class="mode-tab active" onclick="switchMode('market')">💎 Morning Lagna Chart (09:15 AM)</button>
         <button id="tab-birth-btn" class="mode-tab" onclick="switchMode('birth')">🧭 Birth Chart + Market Match</button>
       </div>
 
@@ -431,7 +431,7 @@
         <button class="asset-tab" onclick="selectAsset('BTC', this)">BITCOIN</button>
       </div>
 
-      <!-- TAB 1: MARKET DIAMOND -->
+      <!-- TAB 1: MORNING LAGNA DIAMOND -->
       <div id="panel-market">
         <div class="controls-row">
           <div class="field-group">
@@ -439,7 +439,7 @@
             <input type="date" id="mkt-date" class="date-input" min="2020-01-01" max="2030-12-31" />
           </div>
           <button type="button" class="quick-btn" onclick="setTodayMarket()">📅 TODAY IST</button>
-          <button type="button" id="btn-load-market" class="gen-btn" onclick="loadMarketDiamond()">💎 LOAD DIAMOND CHART</button>
+          <button type="button" id="btn-load-market" class="gen-btn" onclick="loadMarketDiamond()">💎 LOAD LAGNA CHART</button>
         </div>
 
         <div class="legend-row">
@@ -453,7 +453,7 @@
         <div class="grid-2">
           <div class="chart-card">
             <div class="chart-card-title">
-              <span id="mkt-diamond-title">MARKET DIAMOND MATRIX</span>
+              <span id="mkt-diamond-title">NORTH INDIAN LAGNA CHART</span>
               <span id="mkt-diamond-status" style="color:#fde047;">READY</span>
             </div>
             <svg id="market-diamond-svg" viewBox="0 0 420 420" style="width:100%; height:auto; display:block;"></svg>
@@ -461,7 +461,7 @@
           <div class="chart-card">
             <div class="chart-card-title"><span>INTRADAY SLOT BREAKDOWN</span></div>
             <div id="mkt-slots-list" style="display:flex; flex-direction:column; gap:8px; font-size:0.86rem; color:#cbd5e1;">
-              Click <b>💎 LOAD DIAMOND CHART</b> to view slots.
+              Click <b>💎 LOAD LAGNA CHART</b> to view slots.
             </div>
           </div>
         </div>
@@ -632,30 +632,56 @@
       }
     }
 
-    function drawMarketDiamondSVG(asset, dateStr, slots) {
-      const svg = document.getElementById("market-diamond-svg");
-      const pts = [
-        [210, 62], [326, 136], [326, 284],
-        [210, 358], [94, 284], [94, 136]
-      ];
-      let html = '<rect x="8" y="8" width="404" height="404" rx="16" fill="#041126" stroke="rgba(0,242,254,0.35)" stroke-width="1.5"/>';
-      html += '<polygon points="210,30 390,210 210,390 30,210" fill="rgba(0,242,254,0.04)" stroke="rgba(0,242,254,0.35)" stroke-width="1.5"/>';
-      html += '<line x1="210" y1="30" x2="210" y2="390" stroke="rgba(0,242,254,0.16)" stroke-width="1"/>';
-      html += '<line x1="30" y1="210" x2="390" y2="210" stroke="rgba(0,242,254,0.16)" stroke-width="1"/>';
+    function drawNorthIndianGrid(svg, houses, centerTitle, centerSub, slots) {
+      const centers = {
+        1: [210, 112], 2: [115, 62], 3: [62, 115], 4: [115, 210],
+        5: [62, 305], 6: [115, 358], 7: [210, 308], 8: [305, 358],
+        9: [358, 305], 10: [305, 210], 11: [358, 115], 12: [305, 62]
+      };
+      const safeHouses = (houses && houses.length === 12)
+        ? houses
+        : Array.from({ length: 12 }, function(_, idx) {
+            return { house_no: idx + 1, sign_no: idx + 1, planets: [] };
+          });
 
-      (slots || []).slice(0, 6).forEach(function(slot, i) {
-        const [cx, cy] = pts[i];
-        const c = TIER_COLORS[(slot.tier || "std").toLowerCase()] || "#64748b";
-        const tw = (slot.time_window || "").split("–")[0].trim();
-        html += '<polygon points="' + cx + ',' + (cy - 34) + ' ' + (cx + 44) + ',' + cy + ' ' + cx + ',' + (cy + 34) + ' ' + (cx - 44) + ',' + cy + '" fill="' + c + '22" stroke="' + c + '" stroke-width="2"/>';
-        html += '<text x="' + cx + '" y="' + (cy - 4) + '" text-anchor="middle" fill="' + c + '" font-family="JetBrains Mono" font-size="11" font-weight="800">S' + (i + 1) + '</text>';
-        html += '<text x="' + cx + '" y="' + (cy + 12) + '" text-anchor="middle" fill="#f8fafc" font-family="JetBrains Mono" font-size="9.5" font-weight="700">' + tw + '</text>';
+      let html = '<rect x="16" y="16" width="388" height="388" fill="#041126" stroke="#00f2fe" stroke-width="2"/>';
+      html += '<line x1="16" y1="16" x2="404" y2="404" stroke="rgba(0,242,254,0.5)" stroke-width="1.4"/>';
+      html += '<line x1="404" y1="16" x2="16" y2="404" stroke="rgba(0,242,254,0.5)" stroke-width="1.4"/>';
+      html += '<polygon points="210,16 404,210 210,404 16,210" fill="rgba(0,242,254,0.04)" stroke="rgba(0,242,254,0.85)" stroke-width="1.6"/>';
+
+      safeHouses.forEach(function(h) {
+        const [cx, cy] = centers[h.house_no] || [210, 210];
+        const pList = (h.planets || []).map(function(p) {
+          return p.name.slice(0, 3) + (p.is_retro ? "(R)" : "");
+        }).join(" ");
+        const slotRef = slots ? slots[(h.house_no - 1) % 6] : null;
+        const accent = (slots && h.house_no <= 6 && slotRef)
+          ? (TIER_COLORS[(slotRef.tier || "std").toLowerCase()] || "#fde047")
+          : "#fde047";
+
+        html += '<text x="' + cx + '" y="' + (cy - 12) + '" text-anchor="middle" fill="' + accent + '" font-family="JetBrains Mono" font-size="11" font-weight="900">H' + h.house_no + ' • ' + h.sign_no + '</text>';
+        if (pList) {
+          html += '<text x="' + cx + '" y="' + (cy + 8) + '" text-anchor="middle" fill="#f8fafc" font-family="JetBrains Mono" font-size="9.5" font-weight="800">' + pList.slice(0, 18) + '</text>';
+        }
       });
 
-      html += '<polygon points="210,162 262,210 210,258 158,210" fill="#061830" stroke="#00f2fe" stroke-width="2"/>';
-      html += '<text x="210" y="205" text-anchor="middle" fill="#00f2fe" font-family="JetBrains Mono" font-size="13" font-weight="900">' + asset + '</text>';
-      html += '<text x="210" y="223" text-anchor="middle" fill="#cbd5e1" font-family="JetBrains Mono" font-size="9.5" font-weight="700">' + dateStr + '</text>';
+      html += '<text x="210" y="204" text-anchor="middle" fill="#00f2fe" font-family="JetBrains Mono" font-size="11" font-weight="900">' + centerTitle + '</text>';
+      html += '<text x="210" y="220" text-anchor="middle" fill="#fde047" font-family="JetBrains Mono" font-size="9.5" font-weight="800">' + centerSub + '</text>';
       svg.innerHTML = html;
+    }
+
+    function drawMarketDiamondSVG(asset, dateStr, slots, lagnaChart) {
+      const svg = document.getElementById("market-diamond-svg");
+      const ascName = (lagnaChart && lagnaChart.ascendant && lagnaChart.ascendant.sign_name)
+        ? lagnaChart.ascendant.sign_name
+        : "09:15 AM";
+      drawNorthIndianGrid(
+        svg,
+        lagnaChart ? lagnaChart.houses : null,
+        asset + " • 09:15",
+        "LAGNA: " + ascName,
+        slots
+      );
     }
 
     function renderSlotList(slots) {
@@ -672,27 +698,7 @@
 
     function drawBirthDiamondSVG(houses) {
       const svg = document.getElementById("birth-diamond-svg");
-      const centers = {
-        1: [210, 112], 2: [115, 62], 3: [62, 115], 4: [115, 210],
-        5: [62, 305], 6: [115, 358], 7: [210, 308], 8: [305, 358],
-        9: [358, 305], 10: [305, 210], 11: [358, 115], 12: [305, 62]
-      };
-      let html = '<rect x="16" y="16" width="388" height="388" fill="#041126" stroke="#00f2fe" stroke-width="2"/>';
-      html += '<line x1="16" y1="16" x2="404" y2="404" stroke="rgba(0,242,254,0.5)" stroke-width="1.4"/>';
-      html += '<line x1="404" y1="16" x2="16" y2="404" stroke="rgba(0,242,254,0.5)" stroke-width="1.4"/>';
-      html += '<polygon points="210,16 404,210 210,404 16,210" fill="none" stroke="rgba(0,242,254,0.8)" stroke-width="1.6"/>';
-
-      (houses || []).forEach(function(h) {
-        const [cx, cy] = centers[h.house_no] || [210, 210];
-        const pTxt = (h.planets || []).map(function(p) {
-          return p.name.slice(0, 3) + (p.is_retro ? "(R)" : "");
-        }).join(" ");
-        html += '<text x="' + cx + '" y="' + (cy - 10) + '" text-anchor="middle" fill="#fde047" font-family="JetBrains Mono" font-size="11" font-weight="800">' + h.sign_no + '</text>';
-        if (pTxt) {
-          html += '<text x="' + cx + '" y="' + (cy + 10) + '" text-anchor="middle" fill="#e2e8f0" font-family="JetBrains Mono" font-size="9.5" font-weight="700">' + pTxt.slice(0, 18) + '</text>';
-        }
-      });
-      svg.innerHTML = html;
+      drawNorthIndianGrid(svg, houses, "BIRTH", "KUNDLI", null);
     }
 
     async function loadMarketDiamond() {
@@ -708,17 +714,17 @@
         if (!res.ok) throw new Error("API error");
         const data = await res.json();
         const slots = (data.h2h_slots && data.h2h_slots.length) ? data.h2h_slots : FALLBACK_SLOTS;
-        document.getElementById("mkt-diamond-title").innerText = (data.asset || CURRENT_ASSET) + " • " + (data.date || dateStr);
+        document.getElementById("mkt-diamond-title").innerText = (data.asset || CURRENT_ASSET) + " • 09:15 LAGNA • " + (data.date || dateStr);
         document.getElementById("mkt-diamond-status").innerText = data.is_trading_day === false ? "HOLIDAY" : "LIVE";
-        drawMarketDiamondSVG(data.asset || CURRENT_ASSET, data.date || dateStr, slots);
+        drawMarketDiamondSVG(data.asset || CURRENT_ASSET, data.date || dateStr, slots, data.morning_lagna_chart);
         renderSlotList(slots);
       } catch (e) {
-        document.getElementById("mkt-diamond-title").innerText = CURRENT_ASSET + " • " + dateStr;
+        document.getElementById("mkt-diamond-title").innerText = CURRENT_ASSET + " • 09:15 LAGNA • " + dateStr;
         document.getElementById("mkt-diamond-status").innerText = "PREVIEW";
-        drawMarketDiamondSVG(CURRENT_ASSET, dateStr, FALLBACK_SLOTS);
+        drawMarketDiamondSVG(CURRENT_ASSET, dateStr, FALLBACK_SLOTS, null);
         renderSlotList(FALLBACK_SLOTS);
       }
-      btn.innerText = "💎 LOAD DIAMOND CHART";
+      btn.innerText = "💎 LOAD LAGNA CHART";
     }
 
     async function loadBirthChartMatch() {
@@ -751,44 +757,4 @@
         drawBirthDiamondSVG(data.houses || []);
 
         const al = data.alignment || {};
-        const focusHtml = (al.focus_windows || []).map(function(w) {
-          const c = TIER_COLORS[(w.tier || "std").toLowerCase()] || "#64748b";
-          return '<li style="margin:6px 0; color:' + c + '; font-family:\'JetBrains Mono\',monospace; font-size:0.8rem;"><b>' + w.time_window + '</b> — ' + w.phase + '</li>';
-        }).join("") || '<li>No major active trigger windows today.</li>';
-
-        document.getElementById("birth-alignment-body").innerHTML =
-          '<div class="alignment-card" style="margin-top:0;">' +
-            '<div style="font-family:\'JetBrains Mono\',monospace; font-size:0.72rem; color:#00f2fe; font-weight:800;">' + (data.asset || CURRENT_ASSET) + ' • ' + (data.market_date || mktDate) + '</div>' +
-            '<div style="font-size:1.1rem; font-weight:900; color:#ffffff; margin:6px 0;">' + (al.rhythm_profile || "-") + '</div>' +
-            '<div style="display:inline-block; background:rgba(250,204,21,0.16); border:1px solid #facc15; color:#fde047; padding:4px 10px; border-radius:6px; font-family:\'JetBrains Mono\',monospace; font-size:0.74rem; font-weight:800;">SESSION FIT: ' + (al.session_fit || "-") + '</div>' +
-          '</div>' +
-          '<div style="margin-top:14px; font-family:\'JetBrains Mono\',monospace; font-size:0.76rem; color:#00f2fe; font-weight:800;">FOCUS WINDOWS FOR THIS PROFILE</div>' +
-          '<ul style="padding-left:18px; margin:8px 0 0 0;">' + focusHtml + '</ul>';
-      } catch (e) {
-        document.getElementById("birth-alignment-body").innerHTML = '<div style="color:#fda4af;">Server waking up or /api/birth-chart-match not deployed yet. Please redeploy app.py and try again.</div>';
-      }
-      btn.innerText = "🧭 GENERATE MATCH";
-    }
-
-    async function loadVisitorCounter() {
-      const countEl = document.getElementById("visitor-count");
-      try {
-        const res = await fetch(COUNTER_GET_URL);
-        if (!res.ok) throw new Error("Counter error");
-        const data = await res.json();
-        countEl.innerText = (COUNTER_BASE + (data.count || 0)).toLocaleString("en-IN");
-      } catch (e) { countEl.innerText = "166+"; }
-    }
-
-    window.addEventListener("DOMContentLoaded", function() {
-      const today = getTodayIST();
-      document.getElementById("mkt-date").value = today;
-      document.getElementById("match-date").value = today;
-      drawMarketDiamondSVG(CURRENT_ASSET, today, FALLBACK_SLOTS);
-      fetch(PING_URL).catch(function() {});
-      loadMarketDiamond();
-      loadVisitorCounter();
-    });
-  </script>
-</body>
-</html>
+        const focusHtml = (al.focus_windows || []).map

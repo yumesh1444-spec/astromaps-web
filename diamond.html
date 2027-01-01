@@ -1,1 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Astro MAPs AI — Daily Diamond Chart &amp; Birth Chart Alignment</title>
+  <meta name="description" content="Astro MAPs AI by Principal Architect Umesh Kumar Yadav — Daily Market Diamond Chart & Birth Chart Cycle Alignment." />
+  <meta name="author" content="Umesh Kumar Yadav" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&family=JetBrains+Mono:wght@400;700;800&display=swap" rel="stylesheet">
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#00f2fe" />
+  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3310/3310624.png" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0 16px 60px 16px;
+      background: radial-gradient(circle at 50% 0%, #0f294a 0%, #061326 60%, #020813 100%);
+      background-color: #061326;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      color: #f8fafc;
+    }
+    .container { max-width: 1140px; margin: 0 auto; }
 
+    .top-nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(6, 19, 38, 0.95);
+      backdrop-filter: blur(12px);
+      border-bottom: 1.5px solid rgba(0, 242, 254, 0.32);
+      margin: 0 -16px 22px -16px;
+      padding: 14px 24px;
+    }
+    .nav-inner {
+      max-width: 1140px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .nav-brand {
+      text-decoration: none;
+      font-size: 1.45rem;
+      font-weight: 900;
+      color: #ffffff;
+      letter-spacing: 0.5px;
+    }
+    .nav-brand span { color: #00f2fe; }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .nav-link {
+      text-decoration: none;
+      color: #e2e8f0;
+      background: rgba(13, 37, 69, 0.65);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.88rem;
+      font-weight: 800;
+      padding: 10px 18px;
+      border-radius: 10px;
+      border: 1px solid rgba(0, 242, 254, 0.28);
+      transition: all 0.2s ease;
+    }
+    .nav-link:hover {
+      color: #00f2fe;
+      border-color: #00f2fe;
+      background: rgba(0, 242, 254, 0.14);
+      transform: translateY(-1px);
+    }
+    .nav-link.active {
+      background: linear-gradient(135deg, rgba(0, 242, 254, 0.24), rgba(16, 185, 129, 0.14));
+      color: #00f2fe;
+      border: 1.5px solid #00f2fe;
+      box-shadow: 0 0 16px rgba(0, 242, 254, 0.28);
+    }
+
+    .app-compact-header { display: none; }
+
+    .hero-mini {
+      background: linear-gradient(180deg, rgba(16, 44, 82, 0.72) 0%, rgba(10, 28, 54, 0.85) 100%);
+      border: 1px solid rgba(0, 242, 254, 0.35);
+      border-radius: 18px;
+      padding: 22px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .pill-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(2, 12, 27, 0.7);
+      border: 1px solid rgba(0, 242, 254, 0.4);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #00f2fe;
+    }
+    .social-links { display: flex; gap: 8px; flex-wrap: wrap; }
+    .social-btn {
+      text-decoration: none;
+      color: #ffffff;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 8px 13px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .yt { background: #dc2626; }
+    .li { background: #1d4ed8; }
+    .wa { background: #16a34a; }
+    .tg { background: #0284c7; }
+
+    .terminal-box {
+      padding: 24px;
+      background: linear-gradient(145deg, rgba(13, 37, 69, 0.94), rgba(4, 15, 32, 0.98));
+      border: 1.5px solid rgba(0, 242, 254, 0.55);
+      border-radius: 22px;
+      box-shadow: 0 0 40px rgba(0, 242, 254, 0.16);
+    }
+
+    .mode-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid rgba(0, 242, 254, 0.22);
+    }
+    .mode-tab {
+      background: rgba(2, 12, 27, 0.8);
+      border: 1.5px solid rgba(0, 242, 254, 0.35);
+      color: #cbd5e1;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.84rem;
+      font-weight: 800;
+      padding: 11px 20px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .mode-tab.active {
+      background: linear-gradient(135deg, #0284c7, #00f2fe);
+      color: #020c1b;
+      border-color: #00f2fe;
+      box-shadow: 0 0 18px rgba(0, 242, 254, 0.4);
+    }
+
+    .asset-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .asset-tab {
+      background: rgba(2, 12, 27, 0.8);
+      border: 1px solid rgba(0, 242, 254, 0.3);
+      color: #94a3b8;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem;
+      font-weight: 800;
+      padding: 8px 14px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+    .asset-tab.active {
+      background: linear-gradient(135deg, #0284c7, #00f2fe);
+      color: #020c1b;
+      border-color: #00f2fe;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      background: rgba(2, 10, 24, 0.88);
+      border: 1px solid rgba(0, 242, 254, 0.35);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 18px;
+    }
+    .field-group { display: flex; flex-direction: column; gap: 4px; }
+    .field-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      font-weight: 800;
+      color: #00f2fe;
+      letter-spacing: 0.8px;
+    }
+    .date-input, .text-input {
+      background: rgba(13, 37, 69, 0.7);
+      color: #ffffff;
+      border: 1px solid rgba(0, 242, 254, 0.35);
+      padding: 8px 11px;
+      border-radius: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 0.84rem;
+      color-scheme: dark;
+    }
+    .gen-btn {
+      background: linear-gradient(135deg, #00f2fe 0%, #10b981 100%);
+      color: #020c1b;
+      border: none;
+      padding: 11px 18px;
+      border-radius: 9px;
+      font-weight: 900;
+      font-size: 0.82rem;
+      cursor: pointer;
+      font-family: 'JetBrains Mono', monospace;
+      margin-top: auto;
+    }
+    .quick-btn {
+      background: rgba(0, 242, 254, 0.12);
+      border: 1px solid rgba(0, 242, 254, 0.4);
+      color: #00f2fe;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 800;
+      font-size: 0.75rem;
+      cursor: pointer;
+      margin-top: auto;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    .chart-card {
+      background: rgba(2, 12, 27, 0.86);
+      border: 1.5px solid rgba(0, 242, 254, 0.38);
+      border-radius: 16px;
+      padding: 18px;
+    }
+    .chart-card-title {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      font-weight: 800;
+      color: #00f2fe;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin: 12px 0;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: #cbd5e1;
+    }
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      display: inline-block;
+      margin-right: 5px;
+    }
+
+    .alignment-card {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(13, 37, 69, 0.9));
+      border: 1.5px solid rgba(0, 242, 254, 0.45);
+      border-left: 5px solid #00f2fe;
+      border-radius: 14px;
+      padding: 16px 18px;
+      margin-top: 16px;
+    }
+    .disclaimer-bar {
+      margin-top: 14px;
+      background: rgba(250, 204, 21, 0.1);
+      border: 1px solid rgba(250, 204, 21, 0.38);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.78rem;
+      color: #fde047;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .trust-strip {
+      margin-top: 18px;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.38);
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      color: #a7f3d0;
+    }
+
+    .researcher-footer {
+      margin-top: 32px;
+      padding: 22px 26px;
+      background: rgba(10, 28, 54, 0.85);
+      border: 1px solid rgba(0, 242, 254, 0.3);
+      border-radius: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+    .researcher-badge { display: flex; align-items: center; gap: 14px; }
+    .founder-photo {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid #00f2fe;
+      box-shadow: 0 0 12px rgba(0, 242, 254, 0.35);
+    }
+    .avatar-ring {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #00f2fe, #2563eb);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 900;
+      color: #020c1b;
+      font-size: 1.1rem;
+    }
+    .stats-cluster { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .visitor-box {
+      background: rgba(2, 12, 27, 0.75);
+      border: 1px solid rgba(0, 242, 254, 0.35);
+      border-radius: 12px;
+      padding: 10px 16px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .pulse-dot { width: 9px; height: 9px; border-radius: 50%; background: #10b981; box-shadow: 0 0 8px #10b981; }
+
+    @media (max-width: 900px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    @media all and (display-mode: standalone) {
+      body { padding: 10px 10px 30px 10px; }
+      .top-nav, .hero-mini { display: none !important; }
+      .app-compact-header {
+        display: flex !important;
+        align-items: center;
+        justify-content: space-between;
+        background: rgba(13, 37, 69, 0.95);
+        border: 1px solid rgba(0, 242, 254, 0.45);
+        border-radius: 14px;
+        padding: 10px 14px;
+        margin-bottom: 10px;
+      }
+      .terminal-box { padding: 14px; border-radius: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="top-nav">
+    <div class="nav-inner">
+      <a href="index.html" class="nav-brand">Astro <span>MAPs</span> AI</a>
+      <div class="nav-links">
+        <a href="index.html" class="nav-link">Home Tool</a>
+        <a href="vision.html" class="nav-link">Vision</a>
+        <a href="global.html" class="nav-link">Global Gold &amp; BTC</a>
+        <a href="diamond.html" class="nav-link active">Diamond Chart</a>
+        <a href="about.html" class="nav-link">Methodology</a>
+        <a href="proof.html" class="nav-link">Live Audits</a>
+        <a href="guide.html" class="nav-link">App Guide</a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="app-compact-header">
+      <div>
+        <div style="font-size: 1.15rem; font-weight: 900; color: #ffffff;">Astro <span style="color: #00f2fe;">MAPs</span> AI</div>
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; color: #10b981; font-weight: 800;">● DIAMOND CHART &amp; ALIGNMENT</div>
+      </div>
+      <div style="display: flex; gap: 6px;">
+        <a href="index.html" style="background: #0284c7; color: #ffffff; text-decoration: none; font-size: 0.72rem; font-weight: 800; padding: 7px 10px; border-radius: 8px;">⚡ Home</a>
+      </div>
+    </div>
+
+    <div class="hero-mini">
+      <div>
+        <div class="pill-badge">● SOVEREIGN ENGINE • DAILY DIAMOND &amp; PERSONAL RHYTHM</div>
+        <h1 style="margin: 8px 0 4px 0; font-size: 1.7rem; font-weight: 900;">Daily Market Diamond Chart &amp; Birth Chart Match</h1>
+        <div style="font-size: 0.88rem; color: #cbd5e1;">Compare today’s intraday timing windows with a 12-house North Indian Diamond Birth Chart.</div>
+      </div>
+      <div class="social-links">
+        <a href="https://whatsapp.com/channel/0029VbB6PpEIt5rzRiYchs3s" target="_blank" class="social-btn wa">📢 WhatsApp Channel</a>
+        <a href="https://t.me/AstroMapsai2026" target="_blank" class="social-btn tg">✈️ Telegram Channel</a>
+        <a href="https://youtube.com/@AstroMAPSAI" target="_blank" class="social-btn yt">▶ YouTube</a>
+        <a href="https://www.linkedin.com/in/umesh-y-710274a2" target="_blank" class="social-btn li">in LinkedIn</a>
+      </div>
+    </div>
+
+    <section class="terminal-box">
+      <div class="mode-tabs">
+        <button id="tab-market-btn" class="mode-tab active" onclick="switchMode('market')">💎 Today's Market Diamond</button>
+        <button id="tab-birth-btn" class="mode-tab" onclick="switchMode('birth')">🧭 Birth Chart + Market Match</button>
+      </div>
+
+      <div class="asset-tabs">
+        <button class="asset-tab active" onclick="selectAsset('NIFTY', this)">NIFTY 50</button>
+        <button class="asset-tab" onclick="selectAsset('BANKNIFTY', this)">BANK NIFTY</button>
+        <button class="asset-tab" onclick="selectAsset('SILVER', this)">MCX SILVER</button>
+        <button class="asset-tab" onclick="selectAsset('CRUDE', this)">MCX CRUDE</button>
+        <button class="asset-tab" onclick="selectAsset('GOLD', this)">COMEX GOLD</button>
+        <button class="asset-tab" onclick="selectAsset('BTC', this)">BITCOIN</button>
+      </div>
+
+      <!-- TAB 1: MARKET DIAMOND -->
+      <div id="panel-market">
+        <div class="controls-row">
+          <div class="field-group">
+            <label class="field-label" for="mkt-date">TRADING DATE (IST)</label>
+            <input type="date" id="mkt-date" class="date-input" min="2020-01-01" max="2030-12-31" />
+          </div>
+          <button type="button" class="quick-btn" onclick="setTodayMarket()">📅 TODAY IST</button>
+          <button type="button" id="btn-load-market" class="gen-btn" onclick="loadMarketDiamond()">💎 LOAD DIAMOND CHART</button>
+        </div>
+
+        <div class="legend-row">
+          <span><span class="legend-dot" style="background:#facc15;"></span>PRIMARY (GOLD)</span>
+          <span><span class="legend-dot" style="background:#f97316;"></span>CONJUNCTION (ORANGE)</span>
+          <span><span class="legend-dot" style="background:#fb7185;"></span>DOUBLE LOCK (PINK)</span>
+          <span><span class="legend-dot" style="background:#ef4444;"></span>CAUTION (RED)</span>
+          <span><span class="legend-dot" style="background:#64748b;"></span>STANDARD (SLATE)</span>
+        </div>
+
+        <div class="grid-2">
+          <div class="chart-card">
+            <div class="chart-card-title">
+              <span id="mkt-diamond-title">MARKET DIAMOND MATRIX</span>
+              <span id="mkt-diamond-status" style="color:#fde047;">READY</span>
+            </div>
+            <svg id="market-diamond-svg" viewBox="0 0 420 420" style="width:100%; height:auto; display:block;"></svg>
+          </div>
+          <div class="chart-card">
+            <div class="chart-card-title"><span>INTRADAY SLOT BREAKDOWN</span></div>
+            <div id="mkt-slots-list" style="display:flex; flex-direction:column; gap:8px; font-size:0.86rem; color:#cbd5e1;">
+              Click <b>💎 LOAD DIAMOND CHART</b> to view slots.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: BIRTH CHART + MARKET MATCH -->
+      <div id="panel-birth" style="display:none;">
+        <div class="controls-row">
+          <div class="field-group">
+            <label class="field-label" for="dob-input">DATE OF BIRTH</label>
+            <input type="date" id="dob-input" class="date-input" value="1995-01-15" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="tob-input">TIME (IST 24H)</label>
+            <input type="time" id="tob-input" class="date-input" value="09:15" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="city-preset">CITY PRESET</label>
+            <select id="city-preset" class="date-input" onchange="applyCityPreset()">
+              <option value="23.1765,75.7885">Ujjain (Default)</option>
+              <option value="26.9124,75.7873">Jaipur</option>
+              <option value="28.6139,77.2090">New Delhi</option>
+              <option value="19.0760,72.8777">Mumbai</option>
+              <option value="27.4924,77.6737">Mathura</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="lat-input">LAT</label>
+            <input type="number" id="lat-input" step="0.0001" class="text-input" style="width:92px;" value="23.1765" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="lon-input">LON</label>
+            <input type="number" id="lon-input" step="0.0001" class="text-input" style="width:92px;" value="75.7885" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="match-date">MARKET DATE</label>
+            <input type="date" id="match-date" class="date-input" />
+          </div>
+          <button type="button" id="btn-load-birth" class="gen-btn" onclick="loadBirthChartMatch()">🧭 GENERATE MATCH</button>
+        </div>
+
+        <div class="grid-2">
+          <div class="chart-card">
+            <div class="chart-card-title">
+              <span>NORTH INDIAN DIAMOND CHART</span>
+              <span id="birth-asc-tag" style="color:#fde047;">LAGNA</span>
+            </div>
+            <svg id="birth-diamond-svg" viewBox="0 0 420 420" style="width:100%; height:auto; display:block;"></svg>
+          </div>
+          <div class="chart-card">
+            <div class="chart-card-title"><span>PERSONAL RHYTHM &amp; SESSION FIT</span></div>
+            <div id="birth-alignment-body" style="font-size:0.9rem; color:#cbd5e1;">
+              Enter Date of Birth, Time &amp; City, then click <b>🧭 GENERATE MATCH</b>.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="disclaimer-bar">
+        ⚠️ <b>Disclaimer:</b> Educational cycle alignment only — not SEBI-registered investment advice, tip, or buy/sell recommendation. We are not a fund manager or broker.
+      </div>
+
+      <div class="trust-strip">
+        <div>🛡️ <b>100% SAFE WEB-APP:</b> No Risky APK Download • No Login / OTP • Zero Phone Permissions Required</div>
+        <div><a href="index.html" style="color: #00f2fe; font-weight: 800; text-decoration: none;">&larr; Back to Home Terminal</a></div>
+      </div>
+    </section>
+
+    <footer class="researcher-footer">
+      <div class="researcher-badge">
+        <img src="umesh.jpg" alt="Umesh Kumar Yadav" class="founder-photo" onerror="this.style.display='none'; document.getElementById('uy-fallback').style.display='flex';" />
+        <div id="uy-fallback" class="avatar-ring">UY</div>
+        <div>
+          <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: #00f2fe; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase;">Principal Architect</div>
+          <div style="font-size: 1.15rem; font-weight: 900; color: #ffffff; margin-top: 2px;">Umesh Kumar Yadav <span style="font-size: 0.82rem; font-weight: 600; color: #94a3b8;">• Astro MAPs AI</span></div>
+          <div style="font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; font-weight: 800; margin-top: 5px; display: flex; flex-wrap: wrap; gap: 12px;">
+            <a href="https://whatsapp.com/channel/0029VbB6PpEIt5rzRiYchs3s" target="_blank" style="color: #00f2fe; text-decoration: none;">📢 WhatsApp Channel</a>
+            <span style="color: #475569;">•</span>
+            <a href="https://t.me/AstroMapsai2026" target="_blank" style="color: #38bdf8; text-decoration: none;">✈️ Telegram Channel</a>
+            <span style="color: #475569;">•</span>
+            <a href="https://youtube.com/@AstroMAPSAI" target="_blank" style="color: #f87171; text-decoration: none;">▶ YouTube</a>
+            <span style="color: #475569;">•</span>
+            <a href="https://www.linkedin.com/in/umesh-y-710274a2" target="_blank" style="color: #60a5fa; text-decoration: none;">in LinkedIn</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-cluster">
+        <div class="visitor-box">
+          <span class="pulse-dot"></span>
+          <div>
+            <div style="font-size: 0.68rem; color: #94a3b8; letter-spacing: 1px;">VERIFIED TERMINAL VISITS</div>
+            <div id="visitor-count" style="font-size: 1.05rem; font-weight: 900; color: #00f2fe;">...</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="text-align: right; font-size: 0.8rem; color: #94a3b8; font-family: 'JetBrains Mono', monospace;">
+        <div>36+ YEARS MECHANICAL MARKET ARCHITECTURE</div>
+        <div style="color: #64748b; font-size: 0.74rem; margin-top: 3px;">© 2026 Astro MAPs AI • Sovereign Engine</div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const PREDICT_API_URL = "https://astromaps-engine.onrender.com/api/predict";
+    const BIRTH_API_URL = "https://astromaps-engine.onrender.com/api/birth-chart-match";
+    const PING_URL = "https://astromaps-engine.onrender.com/api/health";
+    const COUNTER_BASE = 165;
+    const COUNTER_GET_URL = "https://api.counterapi.dev/v1/astromapsai/visits";
+
+    let CURRENT_ASSET = "NIFTY";
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get("admin") === "umesh") {
+      localStorage.setItem("astromaps_founder_mode", "true");
+    }
+    const IS_FOUNDER = localStorage.getItem("astromaps_founder_mode") === "true";
+
+    const TIER_COLORS = {
+      ruler: "#facc15",
+      orange: "#f97316",
+      dual: "#fb7185",
+      kill: "#ef4444",
+      red: "#ef4444",
+      std: "#64748b"
+    };
+
+    function getTodayIST() {
+      return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+    }
+
+    function setTodayMarket() {
+      document.getElementById("mkt-date").value = getTodayIST();
+      loadMarketDiamond();
+    }
+
+    function applyCityPreset() {
+      const val = document.getElementById("city-preset").value.split(",");
+      document.getElementById("lat-input").value = val[0];
+      document.getElementById("lon-input").value = val[1];
+    }
+
+    function switchMode(mode) {
+      const isMkt = mode === "market";
+      document.getElementById("panel-market").style.display = isMkt ? "block" : "none";
+      document.getElementById("panel-birth").style.display = isMkt ? "none" : "block";
+      document.getElementById("tab-market-btn").classList.toggle("active", isMkt);
+      document.getElementById("tab-birth-btn").classList.toggle("active", !isMkt);
+    }
+
+    function selectAsset(asset, btn) {
+      CURRENT_ASSET = asset;
+      document.querySelectorAll(".asset-tab").forEach(function(b) { b.classList.remove("active"); });
+      btn.classList.add("active");
+      if (document.getElementById("panel-market").style.display !== "none") {
+        loadMarketDiamond();
+      } else {
+        loadBirthChartMatch();
+      }
+    }
+
+    function drawMarketDiamondSVG(asset, dateStr, slots) {
+      const svg = document.getElementById("market-diamond-svg");
+      const pts = [
+        [210, 62], [326, 136], [326, 284],
+        [210, 358], [94, 284], [94, 136]
+      ];
+      let html = '<rect x="8" y="8" width="404" height="404" rx="16" fill="#041126" stroke="rgba(0,242,254,0.35)" stroke-width="1.5"/>';
+      html += '<polygon points="210,30 390,210 210,390 30,210" fill="rgba(0,242,254,0.04)" stroke="rgba(0,242,254,0.35)" stroke-width="1.5"/>';
+      html += '<line x1="210" y1="30" x2="210" y2="390" stroke="rgba(0,242,254,0.16)" stroke-width="1"/>';
+      html += '<line x1="30" y1="210" x2="390" y2="210" stroke="rgba(0,242,254,0.16)" stroke-width="1"/>';
+
+      (slots || []).slice(0, 6).forEach(function(slot, i) {
+        const [cx, cy] = pts[i];
+        const c = TIER_COLORS[(slot.tier || "std").toLowerCase()] || "#64748b";
+        const tw = (slot.time_window || "").split("–")[0].trim();
+        html += '<polygon points="' + cx + ',' + (cy - 34) + ' ' + (cx + 44) + ',' + cy + ' ' + cx + ',' + (cy + 34) + ' ' + (cx - 44) + ',' + cy + '" fill="' + c + '22" stroke="' + c + '" stroke-width="2"/>';
+        html += '<text x="' + cx + '" y="' + (cy - 4) + '" text-anchor="middle" fill="' + c + '" font-family="JetBrains Mono" font-size="11" font-weight="800">S' + (i + 1) + '</text>';
+        html += '<text x="' + cx + '" y="' + (cy + 12) + '" text-anchor="middle" fill="#f8fafc" font-family="JetBrains Mono" font-size="9.5" font-weight="700">' + tw + '</text>';
+      });
+
+      html += '<polygon points="210,162 262,210 210,258 158,210" fill="#061830" stroke="#00f2fe" stroke-width="2"/>';
+      html += '<text x="210" y="205" text-anchor="middle" fill="#00f2fe" font-family="JetBrains Mono" font-size="13" font-weight="900">' + asset + '</text>';
+      html += '<text x="210" y="223" text-anchor="middle" fill="#cbd5e1" font-family="JetBrains Mono" font-size="9.5" font-weight="700">' + dateStr + '</text>';
+      svg.innerHTML = html;
+    }
+
+    function drawBirthDiamondSVG(houses) {
+      const svg = document.getElementById("birth-diamond-svg");
+      const centers = {
+        1: [210, 112], 2: [115, 62], 3: [62, 115], 4: [115, 210],
+        5: [62, 305], 6: [115, 358], 7: [210, 308], 8: [305, 358],
+        9: [358, 305], 10: [305, 210], 11: [358, 115], 12: [305, 62]
+      };
+      let html = '<rect x="16" y="16" width="388" height="388" fill="#041126" stroke="#00f2fe" stroke-width="2"/>';
+      html += '<line x1="16" y1="16" x2="404" y2="404" stroke="rgba(0,242,254,0.5)" stroke-width="1.4"/>';
+      html += '<line x1="404" y1="16" x2="16" y2="404" stroke="rgba(0,242,254,0.5)" stroke-width="1.4"/>';
+      html += '<polygon points="210,16 404,210 210,404 16,210" fill="none" stroke="rgba(0,242,254,0.8)" stroke-width="1.6"/>';
+
+      (houses || []).forEach(function(h) {
+        const [cx, cy] = centers[h.house_no] || [210, 210];
+        const pTxt = (h.planets || []).map(function(p) {
+          return p.name.slice(0, 3) + (p.is_retro ? "(R)" : "");
+        }).join(" ");
+        html += '<text x="' + cx + '" y="' + (cy - 10) + '" text-anchor="middle" fill="#fde047" font-family="JetBrains Mono" font-size="11" font-weight="800">' + h.sign_no + '</text>';
+        if (pTxt) {
+          html += '<text x="' + cx + '" y="' + (cy + 10) + '" text-anchor="middle" fill="#e2e8f0" font-family="JetBrains Mono" font-size="9.5" font-weight="700">' + pTxt.slice(0, 18) + '</text>';
+        }
+      });
+      svg.innerHTML = html;
+    }
+
+    async function loadMarketDiamond() {
+      const dateStr = document.getElementById("mkt-date").value || getTodayIST();
+      const btn = document.getElementById("btn-load-market");
+      btn.innerText = "⏳ LOADING...";
+      try {
+        const res = await fetch(PREDICT_API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ date: dateStr, asset: CURRENT_ASSET, is_admin: IS_FOUNDER })
+        });
+        if (!res.ok) throw new Error("API error");
+        const data = await res.json();
+        const slots = data.h2h_slots || [];
+        document.getElementById("mkt-diamond-title").innerText = (data.asset || CURRENT_ASSET) + " • " + (data.date || dateStr);
+        document.getElementById("mkt-diamond-status").innerText = data.is_trading_day === false ? "HOLIDAY" : "LIVE";
+        drawMarketDiamondSVG(data.asset || CURRENT_ASSET, data.date || dateStr, slots);
+
+        const list = document.getElementById("mkt-slots-list");
+        list.innerHTML = slots.map(function(s, i) {
+          const c = TIER_COLORS[(s.tier || "std").toLowerCase()] || "#64748b";
+          return '<div style="padding:10px 12px; border-radius:10px; background:rgba(13,37,69,0.55); border-left:4px solid ' + c + ';">' +
+            '<div style="font-family:\'JetBrains Mono\',monospace; font-weight:800; color:' + c + ';">S' + (i + 1) + ' • ' + (s.time_window || "-") + '</div>' +
+            '<div style="color:#f8fafc; font-weight:700; margin-top:2px;">' + (s.phase || "") + '</div>' +
+            '<div style="color:#94a3b8; font-size:0.78rem; margin-top:2px;">' + (s.priority_tag || "") + '</div>' +
+          '</div>';
+        }).join("");
+      } catch (e) {
+        document.getElementById("mkt-slots-list").innerHTML = '<div style="color:#fda4af;">Server waking up — please click again in 10 seconds.</div>';
+      }
+      btn.innerText = "💎 LOAD DIAMOND CHART";
+    }
+
+    async function loadBirthChartMatch() {
+      const dob = document.getElementById("dob-input").value;
+      const tob = document.getElementById("tob-input").value || "09:15";
+      const lat = parseFloat(document.getElementById("lat-input").value) || 23.1765;
+      const lon = parseFloat(document.getElementById("lon-input").value) || 75.7885;
+      const mktDate = document.getElementById("match-date").value || getTodayIST();
+      const btn = document.getElementById("btn-load-birth");
+      btn.innerText = "⏳ CALCULATING...";
+
+      try {
+        const res = await fetch(BIRTH_API_URL, {
+          method: "POST

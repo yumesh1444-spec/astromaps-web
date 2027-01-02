@@ -649,15 +649,11 @@
         const moonH = safeHouses.find(function(h) {
           return (h.planets || []).some(function(p) { return p.name === "Moon"; });
         });
-        const marsH = safeHouses.find(function(h) {
-          return (h.planets || []).some(function(p) { return p.name === "Mars"; });
-        });
-        [moonH && moonH.house_no, marsH && marsH.house_no].forEach(function(hNo) {
-          if (hNo) {
-            chainSet.add(Number(hNo));
-            chainSet.add(((Number(hNo) + 5) % 12) + 1);
-          }
-        });
+        if (moonH && moonH.house_no) {
+          const hNo = Number(moonH.house_no);
+          chainSet.add(hNo);
+          chainSet.add(((hNo + 5) % 12) + 1);
+        }
       }
 
       let html = '<rect x="16" y="16" width="388" height="388" fill="#041126" stroke="#00f2fe" stroke-width="2"/>';

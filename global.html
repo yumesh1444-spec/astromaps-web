@@ -330,15 +330,30 @@
       font-size: 1.1rem;
     }
     .stats-cluster { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-    .visitor-box {
+    .connect-box {
       background: rgba(2, 12, 27, 0.75);
       border: 1px solid rgba(0, 242, 254, 0.35);
       border-radius: 12px;
-      padding: 10px 16px;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-width: 400px;
+    }
+    .connect-head {
       display: inline-flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #00f2fe;
+      letter-spacing: 1px;
+    }
+    .connect-copy {
+      font-size: 0.84rem;
+      color: #e2e8f0;
+      line-height: 1.45;
     }
     .pulse-dot { width: 9px; height: 9px; border-radius: 50%; background: #10b981; box-shadow: 0 0 8px #10b981; }
 
@@ -486,11 +501,13 @@
       </div>
 
       <div class="stats-cluster">
-        <div class="visitor-box">
-          <span class="pulse-dot"></span>
-          <div>
-            <div style="font-size: 0.68rem; color: #94a3b8; letter-spacing: 1px;">VERIFIED TERMINAL VISITS</div>
-            <div id="visitor-count" style="font-size: 1.05rem; font-weight: 900; color: #00f2fe;">...</div>
+        <div class="connect-box">
+          <div class="connect-head">
+            <span class="pulse-dot"></span>
+            <span>RULE-BASED ENGINE • NO OPINION</span>
+          </div>
+          <div class="connect-copy">
+            Built for traders who test timing windows on live charts. Independent research — not a fund manager, not a broker.
           </div>
         </div>
       </div>
@@ -505,8 +522,6 @@
   <script>
     const GLOBAL_API_URL = "https://astromaps-engine.onrender.com/api/global-matrix";
     const PING_URL = "https://astromaps-engine.onrender.com/api/health";
-    const COUNTER_BASE = 165;
-    const COUNTER_GET_URL = "https://api.counterapi.dev/v1/astromapsai/visits";
 
     let CURRENT_GLOBAL_ASSET = "GOLD";
     const GLOBAL_HEADERS = {
@@ -591,16 +606,6 @@
       document.getElementById("terminal-main-title").innerText = GLOBAL_HEADERS[assetKey].title;
       document.getElementById("session-notice-box").innerText = GLOBAL_HEADERS[assetKey].notice;
       fetchGlobalMatrix();
-    }
-
-    async function loadVisitorCounter() {
-      const countEl = document.getElementById("visitor-count");
-      try {
-        const res = await fetch(COUNTER_GET_URL);
-        if (!res.ok) throw new Error("Counter error");
-        const data = await res.json();
-        countEl.innerText = (COUNTER_BASE + (data.count || 0)).toLocaleString("en-IN");
-      } catch (e) { countEl.innerText = "166+"; }
     }
 
     async function fetchGlobalMatrix(retries = 4) {
@@ -693,7 +698,6 @@
       document.getElementById("audit-date-picker").value = getTodayIST();
       fetch(PING_URL).catch(function() {});
       fetchGlobalMatrix();
-      loadVisitorCounter();
     });
   </script>
 </body>

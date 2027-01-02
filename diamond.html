@@ -244,6 +244,17 @@
       justify-content: space-between;
       align-items: center;
     }
+    .degree-flow-bar {
+      background: rgba(16, 185, 129, 0.09);
+      border: 1px solid rgba(52, 211, 153, 0.42);
+      border-radius: 10px;
+      padding: 9px 12px;
+      margin-bottom: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      color: #a7f3d0;
+      line-height: 1.45;
+    }
     .deg-audit-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -260,6 +271,11 @@
       justify-content: space-between;
       align-items: center;
       gap: 6px;
+    }
+    .deg-chip.chain-active {
+      border-color: #34d399;
+      background: rgba(16, 185, 129, 0.16);
+      box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.35);
     }
     .deg-chip-name { color: #fde047; font-weight: 800; }
     .deg-chip-val { color: #f8fafc; font-weight: 700; text-align: right; }
@@ -444,6 +460,7 @@
           <span><span class="legend-dot" style="background:#fb7185;"></span>DOUBLE LOCK (PINK)</span>
           <span><span class="legend-dot" style="background:#ef4444;"></span>CAUTION (RED)</span>
           <span><span class="legend-dot" style="background:#64748b;"></span>STANDARD (SLATE)</span>
+          <span id="founder-chain-legend" style="display:none; color:#34d399; font-weight:800;"><span class="legend-dot" style="background:#34d399;"></span>FOUNDER MOON-CHAIN HOUSE</span>
         </div>
 
         <div class="grid-2">
@@ -466,6 +483,7 @@
                 <span>09:15 LAGNA DEGREE AUDIT</span>
                 <span id="lagna-deg-meta" style="color:#fde047;">-</span>
               </div>
+              <div id="mkt-degree-flow" class="degree-flow-bar">Flow: Waiting for chart data...</div>
               <div id="mkt-degree-audit" class="deg-audit-grid">
                 <div class="deg-chip"><span class="deg-chip-name">LAGNA</span><span class="deg-chip-val">Waiting...</span></div>
               </div>
@@ -564,6 +582,10 @@
       localStorage.setItem("astromaps_founder_mode", "true");
     }
     const IS_FOUNDER = localStorage.getItem("astromaps_founder_mode") === "true";
+    if (IS_FOUNDER) {
+      const leg = document.getElementById("founder-chain-legend");
+      if (leg) leg.style.display = "inline-flex";
+    }
 
     const TIER_COLORS = {
       ruler: "#facc15",
@@ -573,6 +595,8 @@
       red: "#ef4444",
       std: "#64748b"
     };
+
+    const PLANET_ORDER = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"];
 
     const FALLBACK_SLOTS = [
       { time_window: "09:15 – 10:15", phase: "Opening Session", tier: "ruler", priority_tag: "PREVIEW • PRIMARY" },
@@ -617,7 +641,13 @@
       }
     }
 
-    function drawNorthIndianGrid(svg, houses, centerTitle, centerSub, slots) {
+    function extractDegNum(degFormatted) {
+      if (!degFormatted) return "-";
+      const m = String(degFormatted).match(/([0-9]+(?:\.[0-9]+)?)/);
+      return m ? (parseFloat(m[1]).toFixed(2) + "°") : "-";
+    }
+
+    function drawNorthIndianGrid(svg, houses, centerTitle, centerSub, slots, chainHouses) {
       const centers = {
         1: [210, 112], 2: [115, 62], 3: [62, 115], 4: [115, 210],
         5: [62, 305], 6: [115, 358], 7: [210, 308], 8: [305, 358],
@@ -628,6 +658,7 @@
         : Array.from({ length: 12 }, function(_, idx) {
             return { house_no: idx + 1, sign_no: idx + 1, planets: [] };
           });
+      const chainSet = new Set((IS_FOUNDER && Array.isArray(chainHouses)) ? chainHouses : []);
 
       let html = '<rect x="16" y="16" width="388" height="388" fill="#041126" stroke="#00f2fe" stroke-width="2"/>';
       html += '<line x1="16" y1="16" x2="404" y2="404" stroke="rgba(0,242,254,0.5)" stroke-width="1.4"/>';
@@ -638,9 +669,16 @@
         const [cx, cy] = centers[h.house_no] || [210, 210];
         const planets = h.planets || [];
         const slotRef = slots ? slots[(h.house_no - 1) % 6] : null;
-        const accent = (slots && h.house_no <= 6 && slotRef)
-          ? (TIER_COLORS[(slotRef.tier || "std").toLowerCase()] || "#fde047")
-          : "#fde047";
+        const isChain = chainSet.has(Number(h.house_no));
+        const accent = isChain
+          ? "#34d399"
+          : ((slots && h.house_no <= 6 && slotRef)
+              ? (TIER_COLORS[(slotRef.tier || "std").toLowerCase()] || "#fde047")
+              : "#fde047");
+
+        if (isChain) {
+          html += '<circle cx="' + cx + '" cy="' + (cy - 6) + '" r="28" fill="rgba(52,211,153,0.11)" stroke="#34d399" stroke-width="1.4" stroke-dasharray="3,2"/>';
+        }
 
         const startY = planets.length > 1 ? (cy - 20) : (cy - 12);
         html += '<text x="' + cx + '" y="' + startY + '" text-anchor="middle" fill="' + accent + '" font-family="JetBrains Mono" font-size="11.5" font-weight="900">' + h.sign_no + '</text>';
@@ -658,39 +696,58 @@
       svg.innerHTML = html;
     }
 
-    function renderSideDegreeAudit(lagnaChart) {
+    function renderSideDegreeAudit(lagnaChart, chainHouses) {
       const box = document.getElementById("mkt-degree-audit");
       const meta = document.getElementById("lagna-deg-meta");
+      const flowEl = document.getElementById("mkt-degree-flow");
+      const chainSet = new Set((IS_FOUNDER && Array.isArray(chainHouses)) ? chainHouses : []);
+
       if (!lagnaChart || !Array.isArray(lagnaChart.houses)) {
         meta.innerText = "NO DATA";
-        box.innerHTML = '<div class="deg-chip"><span class="deg-chip-name">LAGNA</span><span class="deg-chip-val">morning_lagna_chart missing</span></div>';
+        flowEl.innerText = "Flow: morning_lagna_chart missing";
+        box.innerHTML = '<div class="deg-chip"><span class="deg-chip-name">LAGNA</span><span class="deg-chip-val">Waiting...</span></div>';
         return;
       }
 
       const asc = lagnaChart.ascendant || {};
       meta.innerText = (lagnaChart.time_ist || "09:15") + " • " + (asc.sign_name || "");
 
+      const planetMap = {};
       const rows = [
-        '<div class="deg-chip"><span class="deg-chip-name">LAGNA (R' + (asc.sign_no || "-") + ')</span><span class="deg-chip-val">' + (asc.deg_formatted || "-") + '</span></div>'
+        '<div class="deg-chip ' + (chainSet.has(1) ? 'chain-active' : '') + '"><span class="deg-chip-name">LAGNA (R' + (asc.sign_no || "-") + ')</span><span class="deg-chip-val">' + (asc.deg_formatted || "-") + '</span></div>'
       ];
 
       lagnaChart.houses.forEach(function(h) {
+        const isChain = chainSet.has(Number(h.house_no));
         (h.planets || []).forEach(function(p) {
           const retro = p.is_retro ? " (R)" : "";
           const degText = p.deg_formatted || "-";
           rows.push(
-            '<div class="deg-chip">' +
+            '<div class="deg-chip ' + (isChain ? 'chain-active' : '') + '">' +
               '<span class="deg-chip-name">' + (p.name || "NODE") + retro + '</span>' +
-              '<span class="deg-chip-val">R' + h.sign_no + ' • ' + degText + '</span>' +
+              '<span class="deg-chip-val">H' + h.house_no + '/R' + h.sign_no + ' • ' + degText + '</span>' +
             '</div>'
           );
+          if (IS_FOUNDER && p.name) {
+            planetMap[p.name] = extractDegNum(degText) + (p.is_retro ? "R" : "") + "(R" + h.sign_no + ")";
+          }
         });
       });
+
+      if (IS_FOUNDER) {
+        const flowParts = PLANET_ORDER
+          .filter(function(name) { return Boolean(planetMap[name]); })
+          .map(function(name) { return name + " " + planetMap[name]; });
+        const activeTxt = chainSet.size ? (" | Chain H: " + Array.from(chainSet).join(",")) : "";
+        flowEl.innerText = (flowParts.length ? flowParts.join(" → ") : "Flow: No planet map") + activeTxt;
+      } else {
+        flowEl.innerText = "Flow: Public mode (planet sequence hidden)";
+      }
 
       box.innerHTML = rows.join("");
     }
 
-    function drawMarketDiamondSVG(asset, dateStr, slots, lagnaChart) {
+    function drawMarketDiamondSVG(asset, dateStr, slots, lagnaChart, chainHouses) {
       const svg = document.getElementById("market-diamond-svg");
       const ascName = (lagnaChart && lagnaChart.ascendant && lagnaChart.ascendant.sign_name)
         ? lagnaChart.ascendant.sign_name
@@ -700,9 +757,10 @@
         lagnaChart ? lagnaChart.houses : null,
         asset + " • 09:15",
         "LAGNA: " + ascName,
-        slots
+        slots,
+        chainHouses
       );
-      renderSideDegreeAudit(lagnaChart);
+      renderSideDegreeAudit(lagnaChart, chainHouses);
     }
 
     function renderSlotList(slots) {
@@ -719,7 +777,7 @@
 
     function drawBirthDiamondSVG(houses) {
       const svg = document.getElementById("birth-diamond-svg");
-      drawNorthIndianGrid(svg, houses, "BIRTH", "KUNDLI", null);
+      drawNorthIndianGrid(svg, houses, "BIRTH", "KUNDLI", null, null);
     }
 
     async function loadMarketDiamond() {
@@ -735,14 +793,17 @@
         if (!res.ok) throw new Error("API error");
         const data = await res.json();
         const slots = (data.h2h_slots && data.h2h_slots.length) ? data.h2h_slots : FALLBACK_SLOTS;
+        const chainHouses = (data.admin_debug && Array.isArray(data.admin_debug.active_chain_houses))
+          ? data.admin_debug.active_chain_houses
+          : null;
         document.getElementById("mkt-diamond-title").innerText = (data.asset || CURRENT_ASSET) + " • 09:15 LAGNA • " + (data.date || dateStr);
         document.getElementById("mkt-diamond-status").innerText = data.is_trading_day === false ? "HOLIDAY" : "LIVE";
-        drawMarketDiamondSVG(data.asset || CURRENT_ASSET, data.date || dateStr, slots, data.morning_lagna_chart);
+        drawMarketDiamondSVG(data.asset || CURRENT_ASSET, data.date || dateStr, slots, data.morning_lagna_chart, chainHouses);
         renderSlotList(slots);
       } catch (e) {
         document.getElementById("mkt-diamond-title").innerText = CURRENT_ASSET + " • 09:15 LAGNA • " + dateStr;
         document.getElementById("mkt-diamond-status").innerText = "PREVIEW";
-        drawMarketDiamondSVG(CURRENT_ASSET, dateStr, FALLBACK_SLOTS, null);
+        drawMarketDiamondSVG(CURRENT_ASSET, dateStr, FALLBACK_SLOTS, null, null);
         renderSlotList(FALLBACK_SLOTS);
       }
       btn.innerText = "💎 LOAD LAGNA CHART";
@@ -801,7 +862,7 @@
       const today = getTodayIST();
       document.getElementById("mkt-date").value = today;
       document.getElementById("match-date").value = today;
-      drawMarketDiamondSVG(CURRENT_ASSET, today, FALLBACK_SLOTS, null);
+      drawMarketDiamondSVG(CURRENT_ASSET, today, FALLBACK_SLOTS, null, null);
       fetch(PING_URL).catch(function() {});
       loadMarketDiamond();
     });

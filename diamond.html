@@ -238,6 +238,11 @@
       gap: 20px;
       align-items: start;
     }
+    .side-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
     .chart-card {
       background: rgba(2, 12, 27, 0.86);
       border: 1.5px solid rgba(0, 242, 254, 0.38);
@@ -255,6 +260,25 @@
       justify-content: space-between;
       align-items: center;
     }
+    .deg-audit-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+    }
+    .deg-chip {
+      background: rgba(13, 37, 69, 0.65);
+      border: 1px solid rgba(0, 242, 254, 0.25);
+      border-radius: 9px;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .deg-chip-name { color: #fde047; font-weight: 800; }
+    .deg-chip-val { color: #f8fafc; font-weight: 700; text-align: right; }
 
     .legend-row {
       display: flex;
@@ -357,6 +381,7 @@
 
     @media (max-width: 900px) {
       .grid-2 { grid-template-columns: 1fr; }
+      .deg-audit-grid { grid-template-columns: 1fr; }
     }
     @media all and (display-mode: standalone) {
       body { padding: 10px 10px 30px 10px; }
@@ -384,6 +409,8 @@
         <a href="vision.html" class="nav-link">Vision</a>
         <a href="global.html" class="nav-link">Global Gold &amp; BTC</a>
         <a href="diamond.html" class="nav-link active">AstroMaps AI chart</a>
+        <a href="alpha.html" class="nav-link">Alpha</a>
+        <a href="sr.html" class="nav-link">SR</a>
         <a href="about.html" class="nav-link">Methodology</a>
         <a href="proof.html" class="nav-link">Live Audits</a>
         <a href="guide.html" class="nav-link">App Guide</a>
@@ -406,7 +433,7 @@
       <div>
         <div class="pill-badge">● SOVEREIGN ENGINE • 09:15 AM LAGNA DIAMOND &amp; PERSONAL RHYTHM</div>
         <h1 style="margin: 8px 0 4px 0; font-size: 1.7rem; font-weight: 900;">AstroMaps AI chart — Morning Lagna &amp; Birth Chart Match</h1>
-        <div style="font-size: 0.88rem; color: #cbd5e1;">North Indian 12-house morning Lagna chart (09:15 AM IST) paired with intraday slots &amp; personal birth chart match.</div>
+        <div style="font-size: 0.88rem; color: #cbd5e1;">North Indian 12-house morning Lagna chart (09:15 AM IST) with Rashi numbers, side-panel degree audit &amp; intraday slots.</div>
       </div>
       <div class="social-links">
         <a href="https://whatsapp.com/channel/0029VbB6PpEIt5rzRiYchs3s" target="_blank" class="social-btn wa">📢 WhatsApp Channel</a>
@@ -458,10 +485,21 @@
             </div>
             <svg id="market-diamond-svg" viewBox="0 0 420 420" style="width:100%; height:auto; display:block;"></svg>
           </div>
-          <div class="chart-card">
-            <div class="chart-card-title"><span>INTRADAY SLOT BREAKDOWN</span></div>
-            <div id="mkt-slots-list" style="display:flex; flex-direction:column; gap:8px; font-size:0.86rem; color:#cbd5e1;">
-              Click <b>💎 LOAD LAGNA CHART</b> to view slots.
+          <div class="side-stack">
+            <div class="chart-card">
+              <div class="chart-card-title"><span>INTRADAY SLOT BREAKDOWN</span></div>
+              <div id="mkt-slots-list" style="display:flex; flex-direction:column; gap:8px; font-size:0.86rem; color:#cbd5e1;">
+                Click <b>💎 LOAD LAGNA CHART</b> to view slots.
+              </div>
+            </div>
+            <div class="chart-card">
+              <div class="chart-card-title">
+                <span>09:15 LAGNA DEGREE AUDIT</span>
+                <span id="lagna-deg-meta" style="color:#fde047;">-</span>
+              </div>
+              <div id="mkt-degree-audit" class="deg-audit-grid">
+                <div class="deg-chip"><span class="deg-chip-name">LAGNA</span><span class="deg-chip-val">Waiting...</span></div>
+              </div>
             </div>
           </div>
         </div>
@@ -651,23 +689,59 @@
 
       safeHouses.forEach(function(h) {
         const [cx, cy] = centers[h.house_no] || [210, 210];
-        const pList = (h.planets || []).map(function(p) {
-          return p.name.slice(0, 3) + (p.is_retro ? "(R)" : "");
-        }).join(" ");
+        const planets = h.planets || [];
         const slotRef = slots ? slots[(h.house_no - 1) % 6] : null;
         const accent = (slots && h.house_no <= 6 && slotRef)
           ? (TIER_COLORS[(slotRef.tier || "std").toLowerCase()] || "#fde047")
           : "#fde047";
 
-        html += '<text x="' + cx + '" y="' + (cy - 12) + '" text-anchor="middle" fill="' + accent + '" font-family="JetBrains Mono" font-size="11" font-weight="900">H' + h.house_no + ' • ' + h.sign_no + '</text>';
+        const startY = planets.length > 1 ? (cy - 20) : (cy - 12);
+        html += '<text x="' + cx + '" y="' + startY + '" text-anchor="middle" fill="' + accent + '" font-family="JetBrains Mono" font-size="11.5" font-weight="900">' + h.sign_no + '</text>';
+
+        const pList = planets.slice(0, 3).map(function(p) {
+          return (p.name || "").slice(0, 3) + (p.is_retro ? "(R)" : "");
+        }).join(" ");
         if (pList) {
-          html += '<text x="' + cx + '" y="' + (cy + 8) + '" text-anchor="middle" fill="#f8fafc" font-family="JetBrains Mono" font-size="9.5" font-weight="800">' + pList.slice(0, 18) + '</text>';
+          html += '<text x="' + cx + '" y="' + (startY + 15) + '" text-anchor="middle" fill="#f8fafc" font-family="JetBrains Mono" font-size="9.5" font-weight="800">' + pList + '</text>';
         }
       });
 
       html += '<text x="210" y="204" text-anchor="middle" fill="#00f2fe" font-family="JetBrains Mono" font-size="11" font-weight="900">' + centerTitle + '</text>';
       html += '<text x="210" y="220" text-anchor="middle" fill="#fde047" font-family="JetBrains Mono" font-size="9.5" font-weight="800">' + centerSub + '</text>';
       svg.innerHTML = html;
+    }
+
+    function renderSideDegreeAudit(lagnaChart) {
+      const box = document.getElementById("mkt-degree-audit");
+      const meta = document.getElementById("lagna-deg-meta");
+      if (!lagnaChart || !Array.isArray(lagnaChart.houses)) {
+        meta.innerText = "NO DATA";
+        box.innerHTML = '<div class="deg-chip"><span class="deg-chip-name">LAGNA</span><span class="deg-chip-val">morning_lagna_chart missing</span></div>';
+        return;
+      }
+
+      const asc = lagnaChart.ascendant || {};
+      meta.innerText = (lagnaChart.time_ist || "09:15") + " • " + (asc.sign_name || "");
+
+      const rows = [];
+      rows.push(
+        '<div class="deg-chip"><span class="deg-chip-name">LAGNA (R' + (asc.sign_no || "-") + ')</span><span class="deg-chip-val">' + (asc.deg_formatted || "-") + '</span></div>'
+      );
+
+      lagnaChart.houses.forEach(function(h) {
+        (h.planets || []).forEach(function(p) {
+          const retro = p.is_retro ? " (R)" : "";
+          const degText = p.deg_formatted || "-";
+          rows.push(
+            '<div class="deg-chip">' +
+              '<span class="deg-chip-name">' + (p.name || "NODE") + retro + '</span>' +
+              '<span class="deg-chip-val">R' + h.sign_no + ' • ' + degText + '</span>' +
+            '</div>'
+          );
+        });
+      });
+
+      box.innerHTML = rows.join("");
     }
 
     function drawMarketDiamondSVG(asset, dateStr, slots, lagnaChart) {
@@ -682,6 +756,7 @@
         "LAGNA: " + ascName,
         slots
       );
+      renderSideDegreeAudit(lagnaChart);
     }
 
     function renderSlotList(slots) {
